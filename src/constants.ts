@@ -10,44 +10,147 @@ export const INDEX_CODES: string[] = [
   "bj899050",
 ];
 
-// 板块对照：同一主题的 A 股行业 ETF 与美股行业 ETF，顺序即面板展示顺序。
-// 部分主题用最近的行业 ETF 代理（如核电取电力 ETF、天然气取能源 ETF、数据中心取大数据 ETF、
-// 房地产取美国房屋建筑商 ETF），取的是 ETF 涨跌幅，并非官方指数。
+// 板块对照：A 股行业 ETF 对美股一篮子成分股，顺序即面板展示顺序。
+// 美股每个主题取 6 只代表性公司，按总市值加权计算涨跌幅；A 股部分主题用最近的行业 ETF 代理
+// （如数据中心取大数据 ETF、商业航天取卫星 ETF），并非官方指数。
 export interface SectorPairConfig {
   name: string;
   cn: string;
-  // 美股代码直接用新浪 gb_ 格式，板块对照固定只走新浪行情接口
-  us: string;
+  // 美股取 6 只代表性成分股（新浪 gb_ 代码），按市值加权计算板块涨跌幅
+  us: string[];
 }
 
 export const SECTOR_PAIRS: SectorPairConfig[] = [
-  { name: "人工智能", cn: "sh515980", us: "gb_aiq" },
-  { name: "半导体", cn: "sh512480", us: "gb_smh" },
-  { name: "通信", cn: "sh515880", us: "gb_xtl" },
-  { name: "数据中心", cn: "sh515400", us: "gb_dtcr" },
-  { name: "软件", cn: "sh515230", us: "gb_igv" },
-  { name: "机器人", cn: "sh562500", us: "gb_botz" },
-  { name: "自动驾驶", cn: "sh516520", us: "gb_idrv" },
-  { name: "商业航天", cn: "sz159206", us: "gb_arkx" },
-  { name: "银行", cn: "sh512800", us: "gb_kbe" },
-  { name: "证券", cn: "sh512880", us: "gb_iai" },
-  { name: "消费", cn: "sz159928", us: "gb_xlp" },
-  { name: "医药", cn: "sh512010", us: "gb_xlv" },
-  { name: "传媒", cn: "sh512980", us: "gb_xlc" },
-  { name: "游戏", cn: "sz159869", us: "gb_espo" },
-  { name: "军工", cn: "sh512660", us: "gb_ita" },
-  { name: "核电", cn: "sz159611", us: "gb_nlr" },
-  { name: "电网", cn: "sz159326", us: "gb_grid" },
-  { name: "新能源", cn: "sh516160", us: "gb_pbw" },
-  { name: "光伏", cn: "sh515790", us: "gb_tan" },
-  { name: "锂电池", cn: "sz159755", us: "gb_lit" },
-  { name: "石油", cn: "sh561360", us: "gb_xle" },
-  { name: "天然气", cn: "sz159930", us: "gb_fcg" },
-  { name: "有色金属", cn: "sh512400", us: "gb_copx" },
-  { name: "黄金", cn: "sh518880", us: "gb_gld" },
-  { name: "稀土", cn: "sh516150", us: "gb_remx" },
-  { name: "房地产", cn: "sh512200", us: "gb_xhb" },
-  { name: "农业", cn: "sz159825", us: "gb_moo" },
+  {
+    name: "人工智能",
+    cn: "sh515980",
+    us: ["gb_nvda", "gb_msft", "gb_googl", "gb_meta", "gb_amzn", "gb_pltr"],
+  },
+  {
+    name: "半导体",
+    cn: "sh512480",
+    us: ["gb_nvda", "gb_amd", "gb_avgo", "gb_tsm", "gb_mu", "gb_qcom"],
+  },
+  {
+    name: "通信",
+    cn: "sh515880",
+    us: ["gb_avgo", "gb_csco", "gb_anet", "gb_cien", "gb_lite", "gb_cohr"],
+  },
+  {
+    name: "数据中心",
+    cn: "sh515400",
+    us: ["gb_eqix", "gb_dlr", "gb_amt", "gb_irm", "gb_vrt", "gb_smci"],
+  },
+  {
+    name: "软件",
+    cn: "sh515230",
+    us: ["gb_msft", "gb_orcl", "gb_crm", "gb_adbe", "gb_now", "gb_intu"],
+  },
+  {
+    name: "机器人",
+    cn: "sh562500",
+    us: ["gb_isrg", "gb_rok", "gb_ter", "gb_sym", "gb_zbra", "gb_path"],
+  },
+  {
+    name: "自动驾驶",
+    cn: "sh516520",
+    us: ["gb_tsla", "gb_nvda", "gb_mbly", "gb_aptv", "gb_qcom", "gb_gm"],
+  },
+  {
+    name: "商业航天",
+    cn: "sz159206",
+    us: ["gb_rklb", "gb_asts", "gb_irdm", "gb_lmt", "gb_noc", "gb_ba"],
+  },
+  {
+    name: "银行",
+    cn: "sh512800",
+    us: ["gb_jpm", "gb_bac", "gb_wfc", "gb_c", "gb_gs", "gb_ms"],
+  },
+  {
+    name: "证券",
+    cn: "sh512880",
+    us: ["gb_gs", "gb_ms", "gb_schw", "gb_ibkr", "gb_cme", "gb_ice"],
+  },
+  {
+    name: "消费",
+    cn: "sz159928",
+    us: ["gb_pg", "gb_ko", "gb_pep", "gb_cost", "gb_wmt", "gb_mdlz"],
+  },
+  {
+    name: "医药",
+    cn: "sh512010",
+    us: ["gb_lly", "gb_unh", "gb_jnj", "gb_abbv", "gb_mrk", "gb_pfe"],
+  },
+  {
+    name: "传媒",
+    cn: "sh512980",
+    us: ["gb_meta", "gb_googl", "gb_nflx", "gb_dis", "gb_cmcsa", "gb_spot"],
+  },
+  {
+    name: "游戏",
+    cn: "sz159869",
+    us: ["gb_msft", "gb_sony", "gb_ttwo", "gb_rblx", "gb_app", "gb_dkng"],
+  },
+  {
+    name: "军工",
+    cn: "sh512660",
+    us: ["gb_lmt", "gb_rtx", "gb_noc", "gb_gd", "gb_ba", "gb_lhx"],
+  },
+  {
+    name: "电力",
+    cn: "sz159611",
+    us: ["gb_nee", "gb_duk", "gb_so", "gb_aep", "gb_exc", "gb_xel"],
+  },
+  {
+    name: "电网",
+    cn: "sz159326",
+    us: ["gb_etn", "gb_vrt", "gb_pwr", "gb_gev", "gb_hubb", "gb_nvt"],
+  },
+  {
+    name: "新能源",
+    cn: "sh516160",
+    us: ["gb_tsla", "gb_enph", "gb_fslr", "gb_nee", "gb_plug", "gb_be"],
+  },
+  {
+    name: "光伏",
+    cn: "sh515790",
+    us: ["gb_fslr", "gb_enph", "gb_sedg", "gb_run", "gb_arry", "gb_nee"],
+  },
+  {
+    name: "电池",
+    cn: "sz159755",
+    us: ["gb_alb", "gb_sqm", "gb_lac", "gb_qs", "gb_envx", "gb_tsla"],
+  },
+  {
+    name: "能源",
+    cn: "sz159930",
+    us: ["gb_xom", "gb_cvx", "gb_cop", "gb_eog", "gb_eqt", "gb_slb"],
+  },
+  {
+    name: "有色金属",
+    cn: "sh512400",
+    us: ["gb_fcx", "gb_scco", "gb_nem", "gb_aa", "gb_teck", "gb_vale"],
+  },
+  {
+    name: "黄金",
+    cn: "sh518880",
+    us: ["gb_nem", "gb_gold", "gb_aem", "gb_wpm", "gb_kgc", "gb_fnv"],
+  },
+  {
+    name: "稀土",
+    cn: "sh516150",
+    us: ["gb_mp", "gb_uuuu", "gb_usar", "gb_tmc", "gb_alb", "gb_sqm"],
+  },
+  {
+    name: "房地产",
+    cn: "sh512200",
+    us: ["gb_dhi", "gb_len", "gb_nvr", "gb_phm", "gb_tol", "gb_mas"],
+  },
+  {
+    name: "农业",
+    cn: "sz159825",
+    us: ["gb_de", "gb_ctva", "gb_ntr", "gb_adm", "gb_tsn", "gb_cf"],
+  },
 ];
 
 // 全球经济数据（新浪外盘期货），顺序即面板展示顺序

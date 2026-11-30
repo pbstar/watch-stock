@@ -47,7 +47,7 @@ function parseQuote(code: string, data: string): Stock | null {
   };
 }
 
-// 美股 gb_ 行：0 名称、1 常规现价、2 常规涨跌幅；21-23 盘前/盘后价与涨跌，
+// 美股 gb_ 行：0 名称、1 常规现价、2 常规涨跌幅、12 总市值；21-23 盘前/盘后价与涨跌，
 // 24 扩展时段、25 常规时段、26 昨收。盘前盘后取扩展字段，其余取常规字段。
 function parseUsQuote(code: string, data: string): Stock | null {
   const parts = data.split(",");
@@ -68,6 +68,7 @@ function parseUsQuote(code: string, data: string): Stock | null {
     amount: 0,
     isETF: true,
     dateTime: useExtended ? (parts[24] ?? "") : (parts[25] ?? ""),
+    marketCap: safeNumber(parts[12]),
   };
 }
 

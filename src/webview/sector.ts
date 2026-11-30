@@ -33,6 +33,6 @@ export function renderSector(
     )
     .join("");
   el.innerHTML =
-    `<div class="sector-note">美股 · ${US_SESSION_LABEL[usSession]}</div>` +
+    `<div class="sector-note">美股 · ${US_SESSION_LABEL[usSession]} · 6股市值加权</div>` +
     `<div class="sector-grid">${cells}</div>`;
 }

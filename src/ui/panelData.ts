@@ -19,6 +19,7 @@ import {
 import { formatClock, getUsSession } from "../utils/time";
 import { toFlowRow, toGlobalRow, toRankRow, toRow } from "./viewRows";
 import type { ListKey, RankDir, ToView } from "../shared/protocol";
+import type { Stock } from "../types";
 
 type FetchKey = Exclude<ListKey, "mine">;
 
@@ -57,18 +58,33 @@ async function loadIndex(): Promise<ListPayload> {
   };
 }
 
-// 板块对照：同主题 A 股 / 美股 ETF 并行取数，按配置顺序拼行，缺一侧仍保留主题
+// 美股主题涨跌幅：成分股按总市值加权，缺市值或行情的成分跳过
+function weightedChange(codes: string[], quotes: Map<string, Stock>): string {
+  let total = 0;
+  let weight = 0;
+  for (const code of codes) {
+    const quote = quotes.get(code);
+    const marketCap = quote?.marketCap ?? 0;
+    if (!quote || marketCap <= 0) continue;
+    total += Number(quote.changePercent) * marketCap;
+    weight += marketCap;
+  }
+  return weight > 0 ? (total / weight).toFixed(2) : "";
+}
+
+// 板块对照：A 股取 ETF 行情，美股取 6 只成分股市值加权的涨跌幅，缺一侧仍保留主题
 async function loadSector(): Promise<ListPayload> {
+  const usCodes = [...new Set(SECTOR_PAIRS.flatMap((p) => p.us))];
   const [cn, us] = await Promise.all([
     getStockList(SECTOR_PAIRS.map((p) => p.cn)),
-    getUsStockList(SECTOR_PAIRS.map((p) => p.us)),
+    getUsStockList(usCodes),
   ]);
   const cnMap = new Map(cn.data.map((r) => [r.code, r.changePercent]));
-  const usMap = new Map(us.data.map((r) => [r.code, r.changePercent]));
+  const usMap = new Map(us.data.map((r) => [r.code, r]));
   const items = SECTOR_PAIRS.map((p) => ({
     name: p.name,
     cn: cnMap.get(p.cn) ?? "",
-    us: usMap.get(p.us) ?? "",
+    us: weightedChange(p.us, usMap),
   }));
   // 顶栏时间取较新的一次取数：美股命中缓存时不会拖慢 A 股这边的时间
   const fetchedAt = Math.max(cn.fetchedAt ?? 0, us.fetchedAt ?? 0) || null;
