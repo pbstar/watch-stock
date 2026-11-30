@@ -40,10 +40,11 @@ export interface FlowRowItem extends BaseRow {
   netRatio: string; // 净额占成交额比文案
 }
 
-// 板块网格项
+// 板块对照项：同一主题的 A 股 / 美股涨跌幅，缺数据的市场为空串
 export interface SectorItem {
   name: string;
-  changePercent: string;
+  cn: string;
+  us: string;
 }
 
 // 展开详情所需指标（StockQuote 的子集，扩展端直接传 StockQuote）

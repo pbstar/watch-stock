@@ -5,6 +5,7 @@ import {
   MINUTE_CACHE_TTL,
   QUOTE_CACHE_TTL,
   RANK_CACHE_TTL,
+  US_QUOTE_CACHE_TTL,
 } from "../constants";
 import {
   cachedFetch,
@@ -103,6 +104,21 @@ export async function getStockQuoteList(
   return fetchQuoteRows("tencent", "full", codes, (list) =>
     tencent.fetchFullQuotes(list),
   );
+}
+
+// 美股行情（板块对照用）：A 股时段只走盘前 / 最近收盘价，放慢取数频率
+export async function getUsStockList(
+  codes: string[],
+): Promise<CacheResult<Stock>> {
+  if (!codes?.length) return { data: [], fetchedAt: null };
+  const list = normalizeCodes(codes);
+  const { data, fetchedAt } = await cachedFetch<Stock>({
+    key: `sina:us:${list.join(",")}`,
+    ttl: US_QUOTE_CACHE_TTL,
+    cacheEmpty: false,
+    load: () => sina.fetchQuote(list),
+  });
+  return { data: orderBy(data, requestOrder(codes)), fetchedAt };
 }
 
 // 全球经济数据：与指数行情共用刷新节奏，空结果不缓存，下一轮自动重试

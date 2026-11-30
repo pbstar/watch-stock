@@ -47,6 +47,25 @@ function parseQuote(code: string, data: string): Stock | null {
   };
 }
 
+// 美股 gb_ 行字段：0 名称、1 现价、2 涨跌幅、3 时间、4 涨跌额（与 A 股布局不同）
+function parseUsQuote(code: string, data: string): Stock | null {
+  const parts = data.split(",");
+  const name = parts[0]?.trim() || "";
+  const current = safeNumber(parts[1]);
+  if (!name || current <= 0) return null;
+
+  return {
+    name,
+    code,
+    current: current.toFixed(2),
+    changeValue: safeNumber(parts[4]).toFixed(2),
+    changePercent: safeNumber(parts[2]).toFixed(2),
+    amount: 0,
+    isETF: true,
+    dateTime: parts[3] ?? "",
+  };
+}
+
 // 批量行情（codes 需为小写标准代码，与接口返回的变量名一致）
 export async function fetchQuote(codes: string[]): Promise<Stock[]> {
   const url = `https://hq.sinajs.cn/list=${codes.join(",")}`;
@@ -58,7 +77,9 @@ export async function fetchQuote(codes: string[]): Promise<Stock[]> {
       const m = line.match(/var hq_str_([^=]+)="([^"]+)"/);
       const code = m?.[1]?.toLowerCase();
       if (code && m?.[2] && codeSet.has(code)) {
-        return parseQuote(code, m[2]);
+        return code.startsWith("gb_")
+          ? parseUsQuote(code, m[2])
+          : parseQuote(code, m[2]);
       }
       return null;
     })

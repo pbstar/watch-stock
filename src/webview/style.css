@@ -233,15 +233,31 @@ body.ranking .subtabs {
   display: none;
 }
 
-/* 板块网格：等宽流式 */
-.grid {
+/* 板块对照表：主题 + A 股 / 美股涨跌幅，固定顺序便于横向对比 */
+.sector-head,
+.sector-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15ch, 1fr));
+  grid-template-columns: minmax(10ch, 1fr) 9ch 9ch;
   gap: 0 16px;
+  align-items: center;
 }
 
-.cell {
-  display: flex;
-  justify-content: space-between;
+.sector-head {
+  padding-top: 4px;
+  color: var(--dim);
+}
+
+.sector-head .num,
+.sector-row .num {
+  text-align: right;
+}
+
+.sector-row .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sector-row:hover {
+  background: var(--vscode-list-hoverBackground);
 }
