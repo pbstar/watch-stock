@@ -241,7 +241,8 @@ body.ranking .subtabs {
 
 .sector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, calc(28ch + 24px));
+  /* 格子宽度须等于格内三列：名称 9ch + A 股 / 美股各 10ch + 两个 12px 内间距 */
+  grid-template-columns: repeat(auto-fill, calc(29ch + 24px));
   gap: 0 50px;
 }
 
