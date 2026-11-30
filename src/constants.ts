@@ -11,8 +11,8 @@ export const INDEX_CODES: string[] = [
 ];
 
 // 板块对照：同一主题的 A 股行业 ETF 与美股行业 ETF，顺序即面板展示顺序。
-// 除标准行业外，部分主题用最近的行业 ETF 代理（如 CPO 取通信 ETF、核电取电力 ETF、
-// 天然气取能源 ETF、数据中心取大数据 ETF，美股同理），取的是 ETF 涨跌幅，并非官方指数。
+// 部分主题用最近的行业 ETF 代理（如核电取电力 ETF、天然气取能源 ETF、数据中心取大数据 ETF、
+// 房地产取美国房屋建筑商 ETF），取的是 ETF 涨跌幅，并非官方指数。
 export interface SectorPairConfig {
   name: string;
   cn: string;
@@ -23,12 +23,12 @@ export interface SectorPairConfig {
 export const SECTOR_PAIRS: SectorPairConfig[] = [
   { name: "人工智能", cn: "sh515980", us: "gb_aiq" },
   { name: "半导体", cn: "sh512480", us: "gb_smh" },
-  { name: "CPO", cn: "sh515880", us: "gb_xsd" },
+  { name: "通信", cn: "sh515880", us: "gb_xtl" },
   { name: "数据中心", cn: "sh515400", us: "gb_dtcr" },
   { name: "软件", cn: "sh515230", us: "gb_igv" },
   { name: "机器人", cn: "sh562500", us: "gb_botz" },
   { name: "自动驾驶", cn: "sh516520", us: "gb_idrv" },
-  { name: "商业航天", cn: "sz159206", us: "gb_ufo" },
+  { name: "商业航天", cn: "sz159206", us: "gb_arkx" },
   { name: "银行", cn: "sh512800", us: "gb_kbe" },
   { name: "证券", cn: "sh512880", us: "gb_iai" },
   { name: "消费", cn: "sz159928", us: "gb_xlp" },
@@ -38,7 +38,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   { name: "军工", cn: "sh512660", us: "gb_ita" },
   { name: "核电", cn: "sz159611", us: "gb_nlr" },
   { name: "电网", cn: "sz159326", us: "gb_grid" },
-  { name: "新能源", cn: "sh516160", us: "gb_icln" },
+  { name: "新能源", cn: "sh516160", us: "gb_pbw" },
   { name: "光伏", cn: "sh515790", us: "gb_tan" },
   { name: "锂电池", cn: "sz159755", us: "gb_lit" },
   { name: "石油", cn: "sh561360", us: "gb_xle" },
@@ -46,7 +46,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   { name: "有色金属", cn: "sh512400", us: "gb_copx" },
   { name: "黄金", cn: "sh518880", us: "gb_gld" },
   { name: "稀土", cn: "sh516150", us: "gb_remx" },
-  { name: "房地产", cn: "sh512200", us: "gb_xlre" },
+  { name: "房地产", cn: "sh512200", us: "gb_xhb" },
   { name: "农业", cn: "sz159825", us: "gb_moo" },
 ];
 

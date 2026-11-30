@@ -1,8 +1,8 @@
-// 板块对照表：固定顺序平铺，逐行对比 A 股与美股涨跌幅
+// 板块对照：自适应多列平铺，每格为 主题 + A 股 / 美股涨跌幅
 import type { SectorItem, UsSession } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
 
-// 表头美股列按时段标注，收盘时段展示最近一次常规收盘数据
+// 表头按时段标注美股状态，收盘时段展示最近一次常规收盘数据
 const US_SESSION_LABEL: Record<UsSession, string> = {
   pre: "盘前",
   open: "盘中",
@@ -10,11 +10,11 @@ const US_SESSION_LABEL: Record<UsSession, string> = {
   closed: "收盘",
 };
 
-// 涨跌幅单元格：缺数据的一侧显示占位符，保留主题行便于对照
-function pct(value: string): string {
+// 涨跌幅单元格：前缀标注市场，缺数据一侧显示占位符
+function pct(value: string, market: "cn" | "us"): string {
   return value
-    ? `<span class="num ${dirClass(value)}">${esc(signed(value, "%"))}</span>`
-    : '<span class="num dim">-</span>';
+    ? `<span class="num ${market} ${dirClass(value)}">${esc(signed(value, "%"))}</span>`
+    : `<span class="num ${market} dim">-</span>`;
 }
 
 export function renderSector(
@@ -26,14 +26,13 @@ export function renderSector(
     el.innerHTML = '<div class="empty">暂无数据</div>';
     return;
   }
-  const rows = items
+  const cells = items
     .map(
       (item) =>
-        `<div class="sector-row"><span class="name">${esc(item.name)}</span>${pct(item.cn)}${pct(item.us)}</div>`,
+        `<div class="sector-cell"><span class="name">${esc(item.name)}</span>${pct(item.cn, "cn")}${pct(item.us, "us")}</div>`,
     )
     .join("");
-  const usHead = `美股·${US_SESSION_LABEL[usSession]}`;
   el.innerHTML =
-    `<div class="sector-head"><span>板块</span><span class="num">A股</span><span class="num">${usHead}</span></div>` +
-    rows;
+    `<div class="sector-note">美股 · ${US_SESSION_LABEL[usSession]}</div>` +
+    `<div class="sector-grid">${cells}</div>`;
 }

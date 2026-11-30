@@ -233,32 +233,47 @@ body.ranking .subtabs {
   display: none;
 }
 
-/* 板块对照表：主题 + A 股 / 美股涨跌幅，固定顺序便于横向对比 */
-.sector-head,
-.sector-row {
+/* 板块对照：自适应多列平铺，格子定宽，列内名称与数值间距固定 */
+.sector-note {
+  padding-top: 4px;
+  color: var(--dim);
+}
+
+.sector-grid {
   display: grid;
-  grid-template-columns: minmax(10ch, 1fr) 9ch 11ch;
-  gap: 0 16px;
+  /* 名称 12ch + A 股 10ch + 美股 11ch + 两个 12px 内间距 */
+  grid-template-columns: repeat(auto-fill, minmax(calc(33ch + 24px), 1fr));
+  gap: 4px 32px;
+}
+
+.sector-cell {
+  display: grid;
+  grid-template-columns: 12ch 10ch 11ch;
+  gap: 0 12px;
   align-items: center;
 }
 
-.sector-head {
-  padding-top: 4px;
-  color: var(--dim);
-  white-space: nowrap;
-}
-
-.sector-head .num,
-.sector-row .num {
+.sector-cell .num {
   text-align: right;
 }
 
-.sector-row .name {
+.sector-cell .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sector-row:hover {
+/* 数值前用暗色字母标明市场，多列平铺时不用反复看表头 */
+.sector-cell .cn::before {
+  content: "A ";
+  color: var(--dim);
+}
+
+.sector-cell .us::before {
+  content: "美 ";
+  color: var(--dim);
+}
+
+.sector-cell:hover {
   background: var(--vscode-list-hoverBackground);
 }
