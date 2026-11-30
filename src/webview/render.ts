@@ -24,7 +24,11 @@ export function render(state: ViewState): void {
   document.body.classList.toggle("ranking", state.tab === "rank");
   time.textContent = currentTime(state);
   if (state.tab === "sector") {
-    renderSector(content, state.data.sector.items);
+    renderSector(
+      content,
+      state.data.sector.items,
+      state.data.sector.usSession,
+    );
     return;
   }
   if (state.tab === "rank") {

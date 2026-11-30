@@ -237,7 +237,7 @@ body.ranking .subtabs {
 .sector-head,
 .sector-row {
   display: grid;
-  grid-template-columns: minmax(10ch, 1fr) 9ch 9ch;
+  grid-template-columns: minmax(10ch, 1fr) 9ch 11ch;
   gap: 0 16px;
   align-items: center;
 }
@@ -245,6 +245,7 @@ body.ranking .subtabs {
 .sector-head {
   padding-top: 4px;
   color: var(--dim);
+  white-space: nowrap;
 }
 
 .sector-head .num,

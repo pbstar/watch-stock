@@ -73,7 +73,11 @@ window.addEventListener("message", (e: MessageEvent<ToView>) => {
       state.data.index = { items: msg.items, time: msg.time };
       break;
     case "sector":
-      state.data.sector = { items: msg.items, time: msg.time };
+      state.data.sector = {
+        items: msg.items,
+        time: msg.time,
+        usSession: msg.usSession,
+      };
       break;
     case "rank":
       // 行情行与资金行分两支赋值：两段代码相同，但各自收窄了 msg.dir 对应的

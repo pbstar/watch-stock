@@ -1,4 +1,5 @@
 // 交易时间工具
+import type { UsSession } from "../shared/protocol";
 
 // 一天中各关键时间点（距午夜分钟数）
 const TIME_MORNING_AUCTION_START = 555; // 9:15  早盘集合竞价开始
@@ -12,6 +13,12 @@ const TIME_AFTERNOON_STABLE_START = 781; // 13:01  午盘稳定交易开始
 const TIME_AFTERNOON_STABLE_END = 895; // 14:55  午盘稳定交易结束
 const TIME_AFTERNOON_AUCTION_START = 897; // 14:57 午盘集合竞价开始
 const TIME_AFTERNOON_END = 900; // 15:00 午盘收盘/午盘集合竞价结束
+
+// 美东时段（距午夜分钟数）：盘前 4:00-9:30、盘中 9:30-16:00、盘后 16:00-20:00
+const TIME_US_PREMARKET_START = 240;
+const TIME_US_REGULAR_START = 570;
+const TIME_US_REGULAR_END = 960;
+const TIME_US_POSTMARKET_END = 1200;
 
 // 是否为A股交易时间（工作日 9:15-11:30 和 13:00-15:00）
 export function isTradingTime(now: Date): boolean {
@@ -83,4 +90,34 @@ export function buildTimeSlots(date: string): string[] {
     slots.push(`${date} ${formatMinute(t)}`);
   }
   return slots;
+}
+
+// 美东时间格式器：按纽约时区判断，自动处理夏令时
+const US_TIME_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+// 美股当前时段：盘前 / 盘中 / 盘后，其余时间视为收盘
+export function getUsSession(now: Date = new Date()): UsSession {
+  const parts = US_TIME_FORMAT.formatToParts(now);
+  const field = (type: string) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  const weekday = field("weekday");
+  if (weekday === "Sat" || weekday === "Sun") return "closed";
+
+  const minutes = Number(field("hour")) * 60 + Number(field("minute"));
+  if (minutes >= TIME_US_PREMARKET_START && minutes < TIME_US_REGULAR_START) {
+    return "pre";
+  }
+  if (minutes >= TIME_US_REGULAR_START && minutes < TIME_US_REGULAR_END) {
+    return "open";
+  }
+  if (minutes >= TIME_US_REGULAR_END && minutes < TIME_US_POSTMARKET_END) {
+    return "post";
+  }
+  return "closed";
 }

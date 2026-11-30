@@ -5,7 +5,6 @@ import {
   MINUTE_CACHE_TTL,
   QUOTE_CACHE_TTL,
   RANK_CACHE_TTL,
-  US_QUOTE_CACHE_TTL,
 } from "../constants";
 import {
   cachedFetch,
@@ -106,7 +105,7 @@ export async function getStockQuoteList(
   );
 }
 
-// 美股行情（板块对照用）：A 股时段只走盘前 / 最近收盘价，放慢取数频率
+// 美股行情（板块对照用）：盘中、盘前、盘后都取实时价，与行情同步刷新
 export async function getUsStockList(
   codes: string[],
 ): Promise<CacheResult<Stock>> {
@@ -114,7 +113,7 @@ export async function getUsStockList(
   const list = normalizeCodes(codes);
   const { data, fetchedAt } = await cachedFetch<Stock>({
     key: `sina:us:${list.join(",")}`,
-    ttl: US_QUOTE_CACHE_TTL,
+    ttl: QUOTE_CACHE_TTL,
     cacheEmpty: false,
     load: () => sina.fetchQuote(list),
   });

@@ -72,8 +72,5 @@ export const QUOTE_CACHE_TTL = 3000;
 export const MINUTE_CACHE_TTL = 30000;
 export const RANK_CACHE_TTL = 30000;
 
-// 美股板块在 A 股时段只走盘前 / 最近收盘价，变化很慢，降低取数频率
-export const US_QUOTE_CACHE_TTL = 30000;
-
 // 资金流是日内累计数据，变化最慢
 export const FLOW_CACHE_TTL = 60000;

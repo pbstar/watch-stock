@@ -5,6 +5,7 @@ import type {
   RowItem,
   SectorItem,
   Tab,
+  UsSession,
 } from "../shared/protocol";
 import type { OpenRow } from "./list";
 
@@ -19,10 +20,15 @@ export interface ListData<T> {
   time: string;
 }
 
+// 板块列表额外携带美股当前时段，表头据此标注盘前 / 盘中 / 盘后
+export interface SectorData extends ListData<SectorItem> {
+  usSession: UsSession;
+}
+
 export interface PanelData {
   mine: ListData<RowItem>;
   index: ListData<RowItem>;
-  sector: ListData<SectorItem>;
+  sector: SectorData;
   rank: {
     up: ListData<RowItem>;
     down: ListData<RowItem>;
@@ -51,7 +57,7 @@ export function createViewState(tab: Tab): ViewState {
     data: {
       mine: emptyList(),
       index: emptyList(),
-      sector: emptyList(),
+      sector: { ...emptyList<SectorItem>(), usSession: "closed" },
       rank: {
         up: emptyList(),
         down: emptyList(),

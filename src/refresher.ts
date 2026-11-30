@@ -10,6 +10,7 @@ import { checkLargeTip, clearLargeTipCache } from "./managers/largeManager";
 import { checkAlarms } from "./managers/alarmManager";
 import {
   formatDateKey,
+  getUsSession,
   isTradingTime,
   isMorningAuctionTime,
   isAfternoonAuctionTime,
@@ -123,6 +124,8 @@ export function startRefreshTimer(state: AppState): void {
       if (config.getAutoHideByMarket() && state.userForced === null) {
         state.statusBar.setHidden();
       }
+      // 美股盘前 / 盘中 / 盘后仍在交易，可见的板块页跟随刷新
+      if (getUsSession(now) !== "closed") state.stockView.onOffHoursTick(now);
       return;
     }
     // 状态栏隐藏、股票面板不可见且无监控需求时，跳过本次数据拉取

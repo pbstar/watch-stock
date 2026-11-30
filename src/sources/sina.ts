@@ -1,6 +1,6 @@
 // 新浪数据源：批量行情、涨跌榜、资金榜、股票搜索（只负责取数与解析，不含缓存）
 import { get, getGbk } from "../utils/http";
-import { formatDateKey } from "../utils/time";
+import { formatDateKey, getUsSession } from "../utils/time";
 import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
 import type {
@@ -47,22 +47,27 @@ function parseQuote(code: string, data: string): Stock | null {
   };
 }
 
-// 美股 gb_ 行字段：0 名称、1 现价、2 涨跌幅、3 时间、4 涨跌额（与 A 股布局不同）
+// 美股 gb_ 行：0 名称、1 常规现价、2 常规涨跌幅；21-23 盘前/盘后价与涨跌，
+// 24 扩展时段、25 常规时段、26 昨收。盘前盘后取扩展字段，其余取常规字段。
 function parseUsQuote(code: string, data: string): Stock | null {
   const parts = data.split(",");
   const name = parts[0]?.trim() || "";
-  const current = safeNumber(parts[1]);
+  const session = getUsSession();
+  const inExtendedSession = session === "pre" || session === "post";
+  // 扩展价缺失时退回最近常规收盘，避免个别标的空行
+  const useExtended = inExtendedSession && safeNumber(parts[21]) > 0;
+  const current = safeNumber(useExtended ? parts[21] : parts[1]);
   if (!name || current <= 0) return null;
 
   return {
     name,
     code,
     current: current.toFixed(2),
-    changeValue: safeNumber(parts[4]).toFixed(2),
-    changePercent: safeNumber(parts[2]).toFixed(2),
+    changeValue: safeNumber(useExtended ? parts[23] : parts[4]).toFixed(2),
+    changePercent: safeNumber(useExtended ? parts[22] : parts[2]).toFixed(2),
     amount: 0,
     isETF: true,
-    dateTime: parts[3] ?? "",
+    dateTime: useExtended ? (parts[24] ?? "") : (parts[25] ?? ""),
   };
 }
 

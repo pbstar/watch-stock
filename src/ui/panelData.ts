@@ -16,7 +16,7 @@ import {
   getStockQuoteList,
   getUsStockList,
 } from "../services/marketApi";
-import { formatClock } from "../utils/time";
+import { formatClock, getUsSession } from "../utils/time";
 import { toFlowRow, toGlobalRow, toRankRow, toRow } from "./viewRows";
 import type { ListKey, RankDir, ToView } from "../shared/protocol";
 
@@ -73,7 +73,12 @@ async function loadSector(): Promise<ListPayload> {
   // 顶栏时间取较新的一次取数：美股命中缓存时不会拖慢 A 股这边的时间
   const fetchedAt = Math.max(cn.fetchedAt ?? 0, us.fetchedAt ?? 0) || null;
   return {
-    msg: { type: "sector", items, time: stamp(fetchedAt) },
+    msg: {
+      type: "sector",
+      items,
+      time: stamp(fetchedAt),
+      usSession: getUsSession(),
+    },
     codes: [],
     fetchedAt,
   };
