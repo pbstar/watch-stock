@@ -1,8 +1,13 @@
-// 板块对照：自适应多列平铺，每格为 主题 + A 股 / 美股涨跌幅
-import type { SectorItem, UsSession } from "../shared/protocol";
+// 板块对照：定宽多列平铺，每格为 主题 + A 股 / 美股涨跌幅
+import type { CnSession, SectorItem, UsSession } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
 
-// 表头按时段标注美股状态，收盘时段展示最近一次常规收盘数据
+// 表头按时段标注 A 股 / 美股状态；美股收盘时段展示最近一次常规收盘数据
+const CN_SESSION_LABEL: Record<CnSession, string> = {
+  open: "盘中",
+  closed: "收盘",
+};
+
 const US_SESSION_LABEL: Record<UsSession, string> = {
   pre: "盘前",
   open: "盘中",
@@ -20,6 +25,7 @@ function pct(value: string, market: "cn" | "us"): string {
 export function renderSector(
   el: HTMLElement,
   items: SectorItem[],
+  cnSession: CnSession,
   usSession: UsSession,
 ): void {
   if (!items.length) {
@@ -33,6 +39,6 @@ export function renderSector(
     )
     .join("");
   el.innerHTML =
-    `<div class="sector-note">美股 · ${US_SESSION_LABEL[usSession]}</div>` +
+    `<div class="sector-note">A股 · ${CN_SESSION_LABEL[cnSession]}　美股 · ${US_SESSION_LABEL[usSession]}</div>` +
     `<div class="sector-grid">${cells}</div>`;
 }

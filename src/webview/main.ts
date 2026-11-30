@@ -77,6 +77,7 @@ window.addEventListener("message", (e: MessageEvent<ToView>) => {
         items: msg.items,
         time: msg.time,
         usSession: msg.usSession,
+        cnSession: msg.cnSession,
       };
       break;
     case "rank":

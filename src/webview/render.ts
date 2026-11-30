@@ -27,6 +27,7 @@ export function render(state: ViewState): void {
     renderSector(
       content,
       state.data.sector.items,
+      state.data.sector.cnSession,
       state.data.sector.usSession,
     );
     return;

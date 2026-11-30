@@ -11,12 +11,10 @@ export const INDEX_CODES: string[] = [
 ];
 
 // 板块对照：A 股行业 ETF 对美股一篮子成分股，顺序即面板展示顺序。
-// 美股每个主题取 6 只代表性公司，按总市值加权计算涨跌幅；A 股部分主题用最近的行业 ETF 代理
-// （如数据中心取大数据 ETF、商业航天取卫星 ETF），并非官方指数。
+// 美股每个主题取若干代表性公司（4~6 只），按总市值加权计算涨跌幅；A 股部分主题用最近的行业 ETF 代理
 export interface SectorPairConfig {
   name: string;
   cn: string;
-  // 美股取 6 只代表性成分股（新浪 gb_ 代码），按市值加权计算板块涨跌幅
   us: string[];
 }
 
@@ -39,7 +37,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   {
     name: "数据中心",
     cn: "sh515400",
-    us: ["gb_eqix", "gb_dlr", "gb_amt", "gb_irm", "gb_vrt", "gb_smci"],
+    us: ["gb_smci", "gb_anet", "gb_vrt", "gb_nvda", "gb_eqix"],
   },
   {
     name: "软件",
@@ -59,7 +57,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   {
     name: "商业航天",
     cn: "sz159206",
-    us: ["gb_rklb", "gb_asts", "gb_irdm", "gb_lmt", "gb_noc", "gb_ba"],
+    us: ["gb_irdm", "gb_rklb", "gb_asts", "gb_lmt"],
   },
   {
     name: "银行",
@@ -119,7 +117,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   {
     name: "电池",
     cn: "sz159755",
-    us: ["gb_alb", "gb_sqm", "gb_lac", "gb_qs", "gb_envx", "gb_tsla"],
+    us: ["gb_mvst", "gb_qs", "gb_envx", "gb_alb", "gb_sqm", "gb_tsla"],
   },
   {
     name: "能源",
@@ -139,7 +137,7 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   {
     name: "稀土",
     cn: "sh516150",
-    us: ["gb_mp", "gb_uuuu", "gb_usar", "gb_tmc", "gb_alb", "gb_sqm"],
+    us: ["gb_mp", "gb_uuuu", "gb_usar", "gb_alb", "gb_sqm"],
   },
   {
     name: "房地产",

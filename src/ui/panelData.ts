@@ -16,7 +16,7 @@ import {
   getStockQuoteList,
   getUsStockList,
 } from "../services/marketApi";
-import { formatClock, getUsSession } from "../utils/time";
+import { formatClock, getUsSession, isTradingTime } from "../utils/time";
 import { toFlowRow, toGlobalRow, toRankRow, toRow } from "./viewRows";
 import type { ListKey, RankDir, ToView } from "../shared/protocol";
 import type { Stock } from "../types";
@@ -72,7 +72,7 @@ function weightedChange(codes: string[], quotes: Map<string, Stock>): string {
   return weight > 0 ? (total / weight).toFixed(2) : "";
 }
 
-// 板块对照：A 股取 ETF 行情，美股取 6 只成分股市值加权的涨跌幅，缺一侧仍保留主题
+// 板块对照：A 股取 ETF 行情，美股取成分股（数量不等）市值加权的涨跌幅，缺一侧仍保留主题
 async function loadSector(): Promise<ListPayload> {
   const usCodes = [...new Set(SECTOR_PAIRS.flatMap((p) => p.us))];
   const [cn, us] = await Promise.all([
@@ -94,6 +94,7 @@ async function loadSector(): Promise<ListPayload> {
       items,
       time: stamp(fetchedAt),
       usSession: getUsSession(),
+      cnSession: isTradingTime(new Date()) ? "open" : "closed",
     },
     codes: [],
     fetchedAt,

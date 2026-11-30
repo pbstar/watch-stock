@@ -8,6 +8,9 @@ export type RankDir = "up" | "down" | "inflow" | "outflow";
 // 美股交易时段：盘前 / 盘中 / 盘后 / 收盘
 export type UsSession = "pre" | "open" | "post" | "closed";
 
+// A 股交易状态：盘中 / 收盘
+export type CnSession = "open" | "closed";
+
 // 面板内各自独立刷新的列表：三个标签页与排行下的四个子榜
 export type ListKey = "mine" | "index" | "sector" | RankDir;
 
@@ -69,7 +72,13 @@ export interface DetailQuote {
 export type ToView =
   | { type: "mine"; items: RowItem[]; time: string }
   | { type: "index"; items: RowItem[]; time: string }
-  | { type: "sector"; items: SectorItem[]; time: string; usSession: UsSession }
+  | {
+      type: "sector";
+      items: SectorItem[];
+      time: string;
+      usSession: UsSession;
+      cnSession: CnSession;
+    }
   | { type: "rank"; dir: "up"; items: RowItem[]; time: string }
   | { type: "rank"; dir: "down"; items: RowItem[]; time: string }
   | { type: "rank"; dir: "inflow"; items: FlowRowItem[]; time: string }

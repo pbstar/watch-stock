@@ -233,7 +233,7 @@ body.ranking .subtabs {
   display: none;
 }
 
-/* 板块对照：自适应多列平铺，格子定宽，列内名称与数值间距固定 */
+/* 板块对照：定宽多列平铺，格子宽度不随面板拉伸，文字统一左对齐 */
 .sector-note {
   padding-top: 4px;
   color: var(--dim);
@@ -241,20 +241,16 @@ body.ranking .subtabs {
 
 .sector-grid {
   display: grid;
-  /* 名称 12ch + A 股 10ch + 美股 11ch + 两个 12px 内间距 */
-  grid-template-columns: repeat(auto-fill, minmax(calc(33ch + 24px), 1fr));
-  gap: 4px 32px;
+  grid-template-columns: repeat(auto-fill, calc(28ch + 24px));
+  gap: 0 50px;
 }
 
 .sector-cell {
   display: grid;
-  grid-template-columns: 12ch 10ch 11ch;
+  grid-template-columns: 9ch 10ch 10ch;
   gap: 0 12px;
   align-items: center;
-}
-
-.sector-cell .num {
-  text-align: right;
+  text-align: left;
 }
 
 .sector-cell .name {

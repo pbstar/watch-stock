@@ -1,5 +1,6 @@
 // 面板界面状态：只有 tab 跨面板重建保留，展开行与排行方向每次重来
 import type {
+  CnSession,
   FlowRowItem,
   RankDir,
   RowItem,
@@ -20,9 +21,10 @@ export interface ListData<T> {
   time: string;
 }
 
-// 板块列表额外携带美股当前时段，表头据此标注盘前 / 盘中 / 盘后
+// 板块列表额外携带 A 股 / 美股当前时段，表头据此标注盘中 / 收盘与盘前 / 盘中 / 盘后
 export interface SectorData extends ListData<SectorItem> {
   usSession: UsSession;
+  cnSession: CnSession;
 }
 
 export interface PanelData {
@@ -57,7 +59,7 @@ export function createViewState(tab: Tab): ViewState {
     data: {
       mine: emptyList(),
       index: emptyList(),
-      sector: { ...emptyList<SectorItem>(), usSession: "closed" },
+      sector: { ...emptyList<SectorItem>(), usSession: "closed", cnSession: "closed" },
       rank: {
         up: emptyList(),
         down: emptyList(),
