@@ -28,7 +28,6 @@ export interface Stock {
   sell1Volume?: number;
   buy1Price?: number;
   sell1Price?: number;
-  // 美股行情携带的总市值（美元），用于板块成分股市值加权
   marketCap?: number;
   // 以下 calculateLockInfo 后注入
   priceType?: PriceType;
