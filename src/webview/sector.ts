@@ -22,6 +22,13 @@ function pct(value: string, market: "cn" | "us"): string {
     : `<span class="num ${market} dim">-</span>`;
 }
 
+// 按 A 股涨跌幅降序排列，缺数据的主题排到最后
+function byCnChange(a: SectorItem, b: SectorItem): number {
+  if (!a.cn) return 1;
+  if (!b.cn) return -1;
+  return Number(b.cn) - Number(a.cn);
+}
+
 export function renderSector(
   el: HTMLElement,
   items: SectorItem[],
@@ -32,7 +39,8 @@ export function renderSector(
     el.innerHTML = '<div class="empty">暂无数据</div>';
     return;
   }
-  const cells = items
+  const cells = [...items]
+    .sort(byCnChange)
     .map(
       (item) =>
         `<div class="sector-cell"><span class="name">${esc(item.name)}</span>${pct(item.cn, "cn")}${pct(item.us, "us")}</div>`,
