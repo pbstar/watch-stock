@@ -1,25 +1,23 @@
 // 板块对照：定宽多列平铺，每格为 主题 + A 股 / 美股涨跌幅
 import type { CnSession, SectorItem, UsSession } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
+import { numCell } from "./cells";
 
-// 表头按时段标注 A 股 / 美股状态；美股收盘时段展示最近一次常规收盘数据
-const CN_SESSION_LABEL: Record<CnSession, string> = {
+// 交易时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后；美股收盘时段展示最近一次常规收盘数据
+const SESSION_LABEL: Record<CnSession | UsSession, string> = {
   open: "盘中",
   closed: "收盘",
-};
-
-const US_SESSION_LABEL: Record<UsSession, string> = {
   pre: "盘前",
-  open: "盘中",
   post: "盘后",
-  closed: "收盘",
 };
 
-// 涨跌幅单元格：前缀标注市场，缺数据一侧显示占位符
+// 涨跌幅单元格：市场标签由样式里的 ::before 标注，缺数据一侧显示占位符；
+// 数值与列表页同样右对齐
 function pct(value: string, market: "cn" | "us"): string {
-  return value
-    ? `<span class="num ${market} ${dirClass(value)}">${esc(signed(value, "%"))}</span>`
-    : `<span class="num ${market} dim">-</span>`;
+  return numCell(
+    value ? signed(value, "%") : "-",
+    value ? `${market} ${dirClass(value)}` : `${market} dim`,
+  );
 }
 
 // 按 A 股涨跌幅降序排列，缺数据的主题排到最后
@@ -47,6 +45,6 @@ export function renderSector(
     )
     .join("");
   el.innerHTML =
-    `<div class="sector-note">A股 · ${CN_SESSION_LABEL[cnSession]}　美股 · ${US_SESSION_LABEL[usSession]}</div>` +
+    `<div class="sector-note">A股 · ${SESSION_LABEL[cnSession]}　美股 · ${SESSION_LABEL[usSession]}</div>` +
     `<div class="sector-grid">${cells}</div>`;
 }

@@ -7,10 +7,9 @@
   --avg: var(--fg);
   --vol-up: 0.55;
   --vol-dn: 0.2;
-  /* 行情行固定宽度，不随面板宽度变化；分时图宽度见 .chart */
-  --list-w: 500px;
-  /* 展开标记列宽与列间距：详情区缩进依赖两者对齐到名称列 */
-  --marker-w: 1.2em;
+  /* 展开标记列宽、代码列宽与列间距：详情区缩进按三者对齐到名称列 */
+  --marker-w: 1ch;
+  --code-w: 8ch;
   --row-gap: 12px;
 }
 
@@ -102,34 +101,38 @@ body.ranking .subtabs {
   color: var(--dim);
 }
 
-/* 行情行：固定宽度，列宽以 ch 兜底；名称与尾列各留 11ch，尾列需容纳「昨 +41.53%」 */
+/* 行情行：固定宽度，列宽按内容上限以 ch 兜底：名称 9ch（超长省略）、
+   现价 8ch（99999.99）、涨跌幅 7ch（±99.99%）、涨跌值 / 净额 7ch（±999.99 / ±999.9亿）、
+   尾列 9ch（昨 +99.99%）；代码列固定 8ch（代码最长 8 位） */
 .row {
   display: grid;
   grid-template-columns:
-    var(--marker-w) minmax(9ch, 1fr) minmax(11ch, 1.5fr) minmax(8ch, 1fr)
-    minmax(7ch, 1fr) minmax(8ch, 1fr) minmax(11ch, 1.5fr);
+    var(--marker-w) var(--code-w) 9ch 8ch 7ch 7ch 9ch;
   gap: 0 var(--row-gap);
-  width: var(--list-w);
   white-space: nowrap;
+}
+
+/* 只有带展开标记的行可点击；全球行情等不可展开的行保持默认光标 */
+.row:not([data-no-expand]) {
   cursor: pointer;
 }
 
-.row:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-
-/* 名称列吸收剩余宽度；超长时省略，避免挤到右侧数值列 */
-.row .name {
+/* 名称列超长时省略，避免挤动后面的列 */
+.name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.row .num {
+/* 数值列统一右对齐；板块页带市场标签时，标签贴列左、数值贴列右 */
+.num {
   text-align: right;
 }
 
-.marker {
-  color: var(--dim);
+/* 列表行与板块格共用悬停底色 */
+.row:hover,
+.sector-cell:hover {
+  background: var(--vscode-list-hoverBackground);
 }
 
 .empty {
@@ -137,9 +140,10 @@ body.ranking .subtabs {
   color: var(--dim);
 }
 
-/* 行内展开详情：占满面板宽度，指标超宽时在详情区内换行 */
+/* 行内展开详情：占满面板宽度，左缘对齐名称列，指标超宽时在详情区内换行 */
 .detail {
-  padding: 2px 0 8px calc(var(--marker-w) + var(--row-gap));
+  padding: 2px 0 8px
+    calc(var(--marker-w) + var(--row-gap));
 }
 
 /* 指标放得下就一行，超宽在详情区内换行 */
@@ -148,11 +152,6 @@ body.ranking .subtabs {
   flex-wrap: wrap;
   gap: 0 16px;
   color: var(--dim);
-}
-
-/* 指标容器不占布局，内部各项直接参与 flex 换行 */
-.metrics .info {
-  display: contents;
 }
 
 .metrics b {
@@ -187,7 +186,8 @@ body.ranking .subtabs {
 }
 
 .line-up,
-.line-dn {
+.line-dn,
+.avg-line {
   fill: none;
   stroke-width: 1;
   stroke-opacity: 0.7;
@@ -204,12 +204,8 @@ body.ranking .subtabs {
 
 /* 分时均价线：虚线以区分价格线，彩色模式下取黄色 */
 .avg-line {
-  fill: none;
   stroke: var(--avg);
-  stroke-width: 1;
-  stroke-opacity: 0.7;
   stroke-dasharray: 3 3;
-  shape-rendering: crispEdges;
 }
 
 .vol-up {
@@ -236,41 +232,44 @@ body.ranking .subtabs {
 /* 板块对照：定宽多列平铺，格子宽度不随面板拉伸，文字统一左对齐 */
 .sector-note {
   padding-top: 4px;
+  padding-bottom: 2px;
   color: var(--dim);
 }
 
 .sector-grid {
+  --sector-name-w: 7.5ch;
+  --sector-cn-w: 8.2ch;
+  --sector-us-w: 9ch;
   display: grid;
-  /* 格子宽度须等于格内三列：名称 9ch + A 股 / 美股各 10ch + 两个 12px 内间距 */
-  grid-template-columns: repeat(auto-fill, calc(29ch + 24px));
-  gap: 0 50px;
+  grid-template-columns:
+    repeat(auto-fill, calc(
+      var(--sector-name-w) + var(--sector-cn-w) + var(--sector-us-w) +
+        var(--row-gap) * 2
+    ));
+  gap: 0 60px;
 }
 
 .sector-cell {
   display: grid;
-  grid-template-columns: 9ch 10ch 10ch;
-  gap: 0 12px;
+  grid-template-columns: var(--sector-name-w) var(--sector-cn-w) var(--sector-us-w);
+  gap: 0 var(--row-gap);
   align-items: center;
-  text-align: left;
 }
 
-.sector-cell .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.sector-cell .num {
+  display: flex;
+  justify-content: space-between;
 }
 
-/* 数值前用暗色字母标明市场，多列平铺时不用反复看表头 */
-.sector-cell .cn::before {
-  content: "A ";
+.sector-cell .num::before {
+  flex: none;
   color: var(--dim);
+}
+
+.sector-cell .cn::before {
+  content: "A";
 }
 
 .sector-cell .us::before {
-  content: "美 ";
-  color: var(--dim);
-}
-
-.sector-cell:hover {
-  background: var(--vscode-list-hoverBackground);
+  content: "美";
 }

@@ -63,7 +63,6 @@ export interface DetailQuote {
   amount: number;
   turnoverRatio: string;
   volumeRatio: string;
-  pe: number;
   totalMarket: number;
   isETF: boolean;
 }
