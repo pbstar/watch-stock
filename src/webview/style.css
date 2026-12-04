@@ -237,7 +237,7 @@ body.ranking .subtabs {
 }
 
 .sector-grid {
-  --sector-name-w: 7.5ch;
+  --sector-name-w: 7.8ch;
   --sector-cn-w: 8.2ch;
   --sector-us-w: 9ch;
   display: grid;
