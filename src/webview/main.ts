@@ -13,6 +13,7 @@ import {
   createViewState,
   type ListData,
   type PersistentState,
+  type SectorSort,
 } from "./viewState";
 
 // 排行写入视图：dir 决定行类型，借联合索引一次赋值
@@ -37,6 +38,17 @@ bar.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
   if (target.closest(".refresh")) {
     vscode.postMessage({ type: "refresh" });
+    return;
+  }
+  // 板块排序纯前端完成，数据已全部在手，无需向扩展端取数
+  const sort = target.closest<HTMLElement>(".sector-sort")?.dataset.sort as
+    | SectorSort
+    | undefined;
+  if (sort) {
+    if (sort !== state.sectorSort) {
+      state.sectorSort = sort;
+      render(state);
+    }
     return;
   }
   // 榜单切换：先切到该榜上次的数据，再由扩展端单独刷新这一份

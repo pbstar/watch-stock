@@ -39,9 +39,14 @@ export interface PanelData {
   };
 }
 
+// 板块排序方式：主题默认顺序 / 按 A 股涨跌幅 / 按美股涨跌幅
+export type SectorSort = "custom" | "cn" | "us";
+
 export interface ViewState {
   tab: Tab;
   rankDir: RankDir;
+  // 板块排序方式，切换标签后保留
+  sectorSort: SectorSort;
   data: PanelData;
   // 展开行与它的详情块同生共死，不会出现展开行还在、块已丢的中间态
   open: OpenRow | null;
@@ -54,8 +59,9 @@ function emptyList<T>(): ListData<T> {
 export function createViewState(tab: Tab): ViewState {
   return {
     tab,
-    // 排行方向不持久化，每次进「排行」都从涨幅榜开始
+    // 排行方向与板块排序不持久化，重开面板恢复默认
     rankDir: "up",
+    sectorSort: "cn",
     data: {
       mine: emptyList(),
       index: emptyList(),

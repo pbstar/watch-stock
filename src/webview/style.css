@@ -62,6 +62,7 @@ body {
 
 .tab,
 .subtab,
+.sector-sort,
 .refresh {
   cursor: pointer;
   color: var(--dim);
@@ -70,19 +71,22 @@ body {
 
 .tab:hover,
 .subtab:hover,
+.sector-sort:hover,
 .refresh:hover,
 .tab.active,
-.subtab.active {
+.subtab.active,
+.sector-sort.active {
   color: var(--fg);
 }
 
 .tab.active,
-.subtab.active {
+.subtab.active,
+.sector-sort.active {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-/* 榜单切换：靠位置而不是字号与顶部标签拉开层级 */
+/* 榜单切换：第二行，靠位置而不是字号与顶部标签拉开层级 */
 .subtabs {
   display: none;
   flex-basis: 100%;
@@ -91,6 +95,25 @@ body {
 
 body.ranking .subtabs {
   display: flex;
+}
+
+/* 板块表头：时段说明与排序切换同一行，仅板块标签下露出 */
+.sector-head {
+  display: none;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+body.sector .sector-head {
+  display: flex;
+}
+
+.sector-sorts {
+  display: flex;
+  gap: 12px;
 }
 
 /* 刷新时间固定占位，首次进入某个列表、时间还没回来时不挤动刷新按钮 */
@@ -229,8 +252,6 @@ body.ranking .subtabs {
 
 /* 板块对照：定宽多列平铺，格子宽度不随面板拉伸，文字统一左对齐 */
 .sector-note {
-  padding-top: 4px;
-  padding-bottom: 2px;
   color: var(--dim);
 }
 
