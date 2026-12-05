@@ -37,7 +37,6 @@
 6. **一键隐藏**：点击状态栏股票信息，选择"一键隐藏"或"恢复显示"
    - 隐藏时状态栏与底部面板的「看盘」标签同时消失
    - 使用快捷键：`Ctrl+Alt+S`（Windows/Linux）或 `Cmd+Alt+S`（macOS）
-   - 开休市自动显隐：配置`autoHideByMarket`为`true`，即可根据当前时间自动显示/隐藏状态栏（仅作用于状态栏）
 7. **手动刷新**：点击状态栏 → 选择"刷新行情数据" 或 使用命令面板
 8. **个性化配置**：在扩展设置中可配置多种自定义选项
 
@@ -53,7 +52,6 @@
 | `showMiniName`     | boolean | `false`        | 状态栏是否显示简称，没有配置时截取名称前两位  |
 | `stockMiniNames`   | object  | `{}`           | 股票自定义简称映射，如 `{"sh601318": "平安"}` |
 | `showChangeValue`  | boolean | `false`        | 状态栏是否显示涨跌值                          |
-| `autoHideByMarket` | boolean | `false`        | 根据开休市时间自动显示/隐藏状态栏             |
 | `showLockCount`    | boolean | `false`        | 状态栏是否显示封单数量                        |
 | `enableLockTip`    | boolean | `false`        | 是否开启封单异动通知                          |
 | `enableLargeTip`   | boolean | `false`        | 是否开启大单异动通知                          |
@@ -80,11 +78,6 @@
 - **调整显示数量**：修改 `watch-stock.maxDisplayCount` 配置（建议 3-8 之间）
 - **使用自定义排序**：通过"排序股票"功能，将最重要的股票排在前面优先显示
 - **启用简称显示**：开启 `watch-stock.showMiniName`，显示股票简称（默认截取名称前两位），可通过 `watch-stock.stockMiniNames` 为每只股票配置自定义简称
-
-### 4.开启了根据开休市时间自动显示/隐藏状态栏，但是状态栏还是不显示怎么办❓
-
-- 检查当前是否为交易时间（工作日 9:15-11:30 和 13:00-15:00）
-- 手动切换过显示/隐藏状态后，需要重启编辑器后才能恢复自动模式
 
 ## 🚀 开发说明
 

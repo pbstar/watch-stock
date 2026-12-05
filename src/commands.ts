@@ -14,7 +14,7 @@ import {
 import { clearLockTipCache } from "./managers/lockManager";
 import { clearLargeTipCache } from "./managers/largeManager";
 import { sendMsg } from "./utils/msg";
-import { config, getIsVisible, affectsRefresh } from "./config";
+import { config, affectsRefresh } from "./config";
 import { refreshData, scheduleRefresh } from "./refresher";
 import { invalidateQuote, clearMarketCache } from "./services/marketApi";
 import type { AppState } from "./types";
@@ -64,18 +64,14 @@ export function registerCommands(
       manageStock(appState),
     ),
     vscode.commands.registerCommand(COMMAND_MAP.toggle, () => {
-      appState.userForced = !getIsVisible(appState);
+      const show = appState.statusBar.toggle();
       // 老板键同时控制股票面板：隐藏时视图 tab 从面板中消失，恢复时回来但不主动聚焦
       void vscode.commands.executeCommand(
         "setContext",
         "watch-stock.show",
-        appState.userForced,
+        show,
       );
-      if (appState.userForced) {
-        void refreshData(appState);
-      } else {
-        appState.statusBar.setHidden();
-      }
+      if (show) void refreshData(appState);
     }),
     vscode.commands.registerCommand(COMMAND_MAP.refresh, async () => {
       // 先穿透接口缓存，等刷新完成再提示，避免数据未回来就报"完成"
@@ -180,8 +176,8 @@ async function manageStock(state: AppState): Promise<void> {
       stocks.length > 0,
       config.getStockSortType() === "custom",
     ),
-    ...panelMenuOptions(state.userForced !== false),
-    ...commonMenuOptions(getIsVisible(state)),
+    ...panelMenuOptions(state.statusBar.visible),
+    ...commonMenuOptions(state.statusBar.visible),
   ];
 
   const selected = await vscode.window.showQuickPick(options, {

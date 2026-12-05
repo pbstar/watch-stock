@@ -78,6 +78,18 @@ export class StatusBarManager implements vscode.Disposable {
     this.statusBarItem.show();
   }
 
+  // 状态栏当前是否显示
+  get visible(): boolean {
+    return !this.hidden;
+  }
+
+  // 切换显示/隐藏，返回切换后是否显示；恢复显示时文本在下次 render 中更新
+  toggle(): boolean {
+    if (this.hidden) this.hidden = false;
+    else this.setHidden();
+    return !this.hidden;
+  }
+
   // 赋值状态栏文本（内容未变化时跳过，避免每 5 秒无谓的 UI 更新）
   private updateText(text: string): void {
     if (text === this.lastText) return;

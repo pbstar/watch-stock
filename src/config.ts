@@ -1,8 +1,7 @@
 // VS Code 配置统一访问入口
 import * as vscode from "vscode";
 import { isValidStockCode, type StockSortType } from "./utils/stock";
-import { isTradingTime } from "./utils/time";
-import type { Alarm, AppState } from "./types";
+import type { Alarm } from "./types";
 
 const SECTION = "watch-stock";
 
@@ -13,7 +12,6 @@ export interface ConfigShape {
   showMiniName: boolean;
   stockMiniNames: Record<string, string>;
   showChangeValue: boolean;
-  autoHideByMarket: boolean;
   priceAlarms: Alarm[];
   enableLockTip: boolean;
   enableLargeTip: boolean;
@@ -28,7 +26,6 @@ const DEFAULTS: ConfigShape = {
   showMiniName: false,
   stockMiniNames: {},
   showChangeValue: false,
-  autoHideByMarket: false,
   priceAlarms: [],
   enableLockTip: false,
   enableLargeTip: false,
@@ -77,7 +74,6 @@ export const config = {
   getShowMiniName: () => read("showMiniName"),
   getStockMiniNames: () => read("stockMiniNames"),
   getShowChangeValue: () => read("showChangeValue"),
-  getAutoHideByMarket: () => read("autoHideByMarket"),
   getEnableLockTip: () => read("enableLockTip"),
   getEnableLargeTip: () => read("enableLargeTip"),
   getShowLockCount: () => read("showLockCount"),
@@ -98,12 +94,4 @@ export function affectsRefresh(e: vscode.ConfigurationChangeEvent): boolean {
   return (Object.keys(DEFAULTS) as (keyof ConfigShape)[])
     .filter((key) => key !== "priceAlarms")
     .some((key) => e.affectsConfiguration(`${SECTION}.${key}`));
-}
-
-// 状态栏是否应该显示
-export function getIsVisible(state: AppState, now?: Date): boolean {
-  if (state.userForced !== null) return state.userForced;
-  return config.getAutoHideByMarket()
-    ? isTradingTime(now ?? new Date())
-    : true;
 }

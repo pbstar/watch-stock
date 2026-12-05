@@ -8,7 +8,6 @@ export type PriceType = "up" | "down" | "none" | "err";
 export interface AppState {
   statusBar: StatusBarManager;
   stockView: StockViewProvider;
-  userForced: boolean | null; // null=跟随市场 true=强制显示 false=强制隐藏
   refreshTimer: NodeJS.Timeout | null;
 }
 

@@ -1,5 +1,5 @@
 // 行情数据刷新与定时器调度
-import { config, getIsVisible } from "./config";
+import { config } from "./config";
 import { getStockList, clearMarketCache } from "./services/marketApi";
 import {
   calculateLockInfo,
@@ -86,7 +86,7 @@ async function doRefreshData(
   }
 
   state.stockView.onMainTick(stockInfos, now, result.fetchedAt);
-  if (getIsVisible(state, now)) {
+  if (state.statusBar.visible) {
     state.statusBar.render(stocks, stockInfos);
   } else {
     state.statusBar.setHidden();
@@ -117,16 +117,13 @@ export function startRefreshTimer(state: AppState): void {
   state.refreshTimer = setInterval(() => {
     const now = new Date();
     if (!isTradingTime(now)) {
-      if (config.getAutoHideByMarket() && state.userForced === null) {
-        state.statusBar.setHidden();
-      }
       // 美股盘前 / 盘中 / 盘后仍在交易，可见的板块页跟随刷新
       if (getUsSession(now) !== "closed") state.stockView.onOffHoursTick(now);
       return;
     }
     // 状态栏隐藏、股票面板不可见且无监控需求时，跳过本次数据拉取
     if (
-      !getIsVisible(state, now) &&
+      !state.statusBar.visible &&
       !state.stockView.visible &&
       !hasMonitoringNeeds()
     ) {
