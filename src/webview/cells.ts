@@ -2,6 +2,9 @@
 import type { BaseRow, FlowRowItem, RowItem } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
 
+// 列表与板块共用的空状态
+export const EMPTY_HTML = '<div class="empty">暂无数据</div>';
+
 // 数值单元格：统一右对齐；板块页的 A / 美 标签由样式贴列左
 export function numCell(text: string, cls: string): string {
   return `<span class="num ${cls}">${esc(text)}</span>`;

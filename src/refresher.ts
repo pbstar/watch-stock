@@ -69,12 +69,8 @@ async function doRefreshData(
   clearDailyCaches(now);
 
   const stocks = config.getStocks();
-  // 数据源由 getStockList 按当前时段选择，集合竞价会自动切到腾讯简版；
-  // fetchedAt 是数据真实的取数成功时刻，面板顶栏按它显示
-  const result =
-    stocks.length > 0
-      ? await getStockList(stocks)
-      : { data: [] as Stock[], fetchedAt: null };
+  // 数据源按时段自动选择（集合竞价切腾讯简版），顶栏时间取真实取数时刻
+  const result = await getStockList(stocks);
   const stockInfos = result.data;
 
   for (const stock of stockInfos) {

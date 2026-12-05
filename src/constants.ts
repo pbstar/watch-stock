@@ -10,8 +10,7 @@ export const INDEX_CODES: string[] = [
   "bj899050",
 ];
 
-// 板块对照：A 股行业 ETF 对美股一篮子成分股，面板按 A 股涨跌幅降序展示。
-// 美股每个主题取若干代表性公司（4~6 只），按总市值加权计算涨跌幅；A 股部分主题用最近的行业 ETF 代理
+// 板块对照：A 股用行业 ETF 代理，美股取 4~6 只代表公司按市值加权，按 A 股涨跌幅降序展示
 export interface SectorPairConfig {
   name: string;
   cn: string;

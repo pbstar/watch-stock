@@ -13,8 +13,7 @@ export interface StockOption extends vscode.QuickPickItem {
   info?: Stock;
 }
 
-// 拉取行情并构造「名称(代码)」选项，管理股票与闹钟入口共用；
-// decorate 用于各入口追加序号、说明等自身差异
+// 拉取行情构造「名称(代码)」选项，decorate 供各入口追加序号、说明
 export async function buildStockOptions(
   codes: string[],
   decorate: (option: StockOption, index: number) => StockOption = (o) => o,

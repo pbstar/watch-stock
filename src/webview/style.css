@@ -101,9 +101,7 @@ body.ranking .subtabs {
   color: var(--dim);
 }
 
-/* 行情行：固定宽度，列宽按内容上限以 ch 兜底：名称 9ch（超长省略）、
-   现价 8ch（99999.99）、涨跌幅 7ch（±99.99%）、涨跌值 / 净额 7ch（±999.99 / ±999.9亿）、
-   尾列 9ch（昨 +99.99%）；代码列固定 8ch（代码最长 8 位） */
+/* 行情行：按内容上限以 ch 固定列宽，名称超长省略 */
 .row {
   display: grid;
   grid-template-columns:

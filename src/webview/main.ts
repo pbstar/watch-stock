@@ -1,9 +1,22 @@
 // webview 入口：tab 切换、消息分发与面板状态
-import type { RankDir, Tab, ToHost, ToView } from "../shared/protocol";
+import type {
+  FlowRowItem,
+  RankDir,
+  RowItem,
+  Tab,
+  ToHost,
+  ToView,
+} from "../shared/protocol";
 import { DetailBlock } from "./detail";
-import { bar, content } from "./dom";
-import { render } from "./render";
-import { createViewState, type PersistentState } from "./viewState";
+import { bar, content, render } from "./render";
+import {
+  createViewState,
+  type ListData,
+  type PersistentState,
+} from "./viewState";
+
+// 排行写入视图：dir 决定行类型，借联合索引一次赋值
+type RankWrite = Record<RankDir, ListData<RowItem | FlowRowItem>>;
 
 declare function acquireVsCodeApi(): {
   postMessage(msg: ToHost): void;
@@ -81,13 +94,10 @@ window.addEventListener("message", (e: MessageEvent<ToView>) => {
       };
       break;
     case "rank":
-      // 行情行与资金行分两支赋值：两段代码相同，但各自收窄了 msg.dir 对应的
-      // items 类型；合并成一次赋值时 TS 会把索引类型算成交叉类型而报错
-      if (msg.dir === "up" || msg.dir === "down") {
-        state.data.rank[msg.dir] = { items: msg.items, time: msg.time };
-      } else {
-        state.data.rank[msg.dir] = { items: msg.items, time: msg.time };
-      }
+      (state.data.rank as RankWrite)[msg.dir] = {
+        items: msg.items,
+        time: msg.time,
+      };
       break;
     case "colorful":
       document.body.classList.toggle("colorful", msg.value);

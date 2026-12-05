@@ -62,8 +62,7 @@ export class DetailBlock {
     this.draw();
   }
 
-  // 已挂载且换了一份新数据才真正重画：未挂载期间到达的分时留到挂载后补画，
-  // 列表重建搬动详情块时节点内容未丢，不重复绘制
+  // 已挂载且换了一份新数据才重画；未挂载期间的数据留到挂载后补画
   private draw(): void {
     const data = this.data;
     const quote = data?.quote;

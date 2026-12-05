@@ -11,21 +11,17 @@ const REFERER_MAP: Record<string, string> = {
 type Headers = Record<string, string>;
 
 function buildOptions(url: string, extraHeaders: Headers = {}): RequestInit {
-  try {
-    const { protocol, hostname } = new URL(url);
-    const matched = Object.keys(REFERER_MAP).find((key) =>
-      hostname.endsWith(key),
-    );
-    const origin = matched
-      ? REFERER_MAP[matched]
-      : `${protocol}//www.${hostname}`;
-    return {
-      headers: { "User-Agent": UA, Referer: origin, ...extraHeaders },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-    };
-  } catch {
-    return { headers: { "User-Agent": UA, ...extraHeaders } };
-  }
+  const { protocol, hostname } = new URL(url);
+  const matched = Object.keys(REFERER_MAP).find((key) =>
+    hostname.endsWith(key),
+  );
+  const origin = matched
+    ? REFERER_MAP[matched]
+    : `${protocol}//www.${hostname}`;
+  return {
+    headers: { "User-Agent": UA, Referer: origin, ...extraHeaders },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+  };
 }
 
 // 通用 fetch 请求，返回 Response 对象

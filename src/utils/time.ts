@@ -20,41 +20,50 @@ const TIME_US_REGULAR_START = 570;
 const TIME_US_REGULAR_END = 960;
 const TIME_US_POSTMARKET_END = 1200;
 
+// 距午夜的分钟数
+function minuteOfDay(now: Date): number {
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+function inRange(minutes: number, start: number, end: number): boolean {
+  return minutes >= start && minutes <= end;
+}
+
 // 是否为A股交易时间（工作日 9:15-11:30 和 13:00-15:00）
 export function isTradingTime(now: Date): boolean {
   const day = now.getDay();
   if (day === 0 || day === 6) return false;
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const minutes = minuteOfDay(now);
   return (
-    (minutes >= TIME_MORNING_AUCTION_START && minutes <= TIME_MORNING_END) ||
-    (minutes >= TIME_AFTERNOON_START && minutes <= TIME_AFTERNOON_END)
+    inRange(minutes, TIME_MORNING_AUCTION_START, TIME_MORNING_END) ||
+    inRange(minutes, TIME_AFTERNOON_START, TIME_AFTERNOON_END)
   );
 }
 
 // 稳定交易时间 9:32-11:29 13:01-14:55
 export function isStableTradeTime(now: Date): boolean {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const minutes = minuteOfDay(now);
   return (
-    (minutes >= TIME_MORNING_STABLE_START &&
-      minutes <= TIME_MORNING_STABLE_END) ||
-    (minutes >= TIME_AFTERNOON_STABLE_START &&
-      minutes <= TIME_AFTERNOON_STABLE_END)
+    inRange(minutes, TIME_MORNING_STABLE_START, TIME_MORNING_STABLE_END) ||
+    inRange(minutes, TIME_AFTERNOON_STABLE_START, TIME_AFTERNOON_STABLE_END)
   );
 }
 
 // 早盘集合竞价 9:15-9:25
 export function isMorningAuctionTime(now: Date): boolean {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  return (
-    minutes >= TIME_MORNING_AUCTION_START && minutes <= TIME_MORNING_AUCTION_END
+  return inRange(
+    minuteOfDay(now),
+    TIME_MORNING_AUCTION_START,
+    TIME_MORNING_AUCTION_END,
   );
 }
 
 // 尾盘集合竞价 14:57-15:00
 export function isAfternoonAuctionTime(now: Date): boolean {
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  return (
-    minutes >= TIME_AFTERNOON_AUCTION_START && minutes <= TIME_AFTERNOON_END
+  return inRange(
+    minuteOfDay(now),
+    TIME_AFTERNOON_AUCTION_START,
+    TIME_AFTERNOON_END,
   );
 }
 
@@ -71,6 +80,14 @@ export function formatClock(now: Date): string {
   const m = String(now.getMinutes()).padStart(2, "0");
   const s = String(now.getSeconds()).padStart(2, "0");
   return `${h}:${m}:${s}`;
+}
+
+// 取数成功时刻 → 时钟文案；无成功时刻（如失败）退回当前时间
+export function formatStamp(
+  fetchedAt: number | null,
+  now: Date = new Date(),
+): string {
+  return formatClock(new Date(fetchedAt ?? now));
 }
 
 // 本地日期标识（YYYY-MM-DD），用于跨交易日检测

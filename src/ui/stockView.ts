@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import { config } from "../config";
 import { FLOW_CACHE_TTL, RANK_CACHE_TTL } from "../constants";
 import { clearMarketCache } from "../services/marketApi";
-import { formatClock } from "../utils/time";
+import { formatStamp } from "../utils/time";
 import { loadDetail, loadList } from "./panelData";
 import { buildPanelHtml } from "./viewHtml";
 import { toRow } from "./viewRows";
@@ -17,8 +17,7 @@ import type {
   ToView,
 } from "../shared/protocol";
 
-// 列表的刷新周期：行情类（自选/指数/板块）跟随主循环每轮刷新，返回 0 即每轮都到点；
-// 涨跌榜、资金榜变化慢，用各自接口缓存的有效期做周期，保证刷新时拿到的确实是新数据
+// 刷新周期：行情类每轮都到点（0），涨跌榜/资金榜用各自缓存 TTL 做周期
 function intervalOf(key: ListKey): number {
   if (key === "up" || key === "down") return RANK_CACHE_TTL;
   if (key === "inflow" || key === "outflow") return FLOW_CACHE_TTL;
@@ -79,8 +78,7 @@ export class StockViewProvider
   // 主循环每个周期调用：自选行情直接复用状态栏这一份，其余列表到点才刷新
   onMainTick(stocks: Stock[], now: Date, fetchedAt: number | null): void {
     // 时间取数据真实的取数成功时刻，命中缓存时不会显示成主循环的当前时间
-    const at = fetchedAt === null ? now : new Date(fetchedAt);
-    this.mine = { items: stocks.map(toRow), time: formatClock(at) };
+    this.mine = { items: stocks.map(toRow), time: formatStamp(fetchedAt, now) };
     if (!this.view?.visible) return;
     if (this.activeKey === "mine") {
       this.showMine();
@@ -145,8 +143,7 @@ export class StockViewProvider
     const { msg, codes, fetchedAt } = await loadList(key);
     // 取数期间切走了列表就丢弃这批结果，避免覆盖新列表的 listCodes
     if (key !== this.activeKey) return;
-    // 到点判断以数据真实的成功时刻为准：缓存过期后才会再次取数，
-    // 否则 TTL 与刷新周期相同时，到点这一轮会命中缓存、拿回同一份数据
+    // 到点判断用真实取数时刻：否则 TTL 与刷新周期相同时，到点那一轮会命中旧缓存
     this.refreshedAt[key] = fetchedAt ?? startedAt;
     this.listCodes = codes;
     this.post(msg);

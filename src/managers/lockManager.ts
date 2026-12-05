@@ -1,5 +1,6 @@
 // 涨跌停封单计算与异动通知
 import { sendRateLimitMsg } from "../utils/msg";
+import { clearCodeCache } from "../utils/cache";
 import { getLimitPercent, isLockState, safeNumber } from "../utils/stock";
 import { formatAmount } from "../shared/format";
 import type { Stock, LockInfo } from "../types";
@@ -77,11 +78,7 @@ function getLockChangeMessage(prev: LockInfo, stock: Stock): string {
 
 // 清除指定股票的封单缓存，不传 code 则清空全部
 export function clearLockTipCache(code?: string): void {
-  if (code) {
-    lockTipCache.delete(code);
-  } else {
-    lockTipCache.clear();
-  }
+  clearCodeCache(lockTipCache, code);
 }
 
 // 检查并通知异动

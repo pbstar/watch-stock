@@ -1,5 +1,4 @@
-// 面板取数编排：按列表拉数据并转成待下发的消息，缓存与数据源细节都在 marketApi 之下
-// 自选行情由主循环统一取数并推送，这里只处理需要面板单独取数的列表
+// 面板取数编排：只处理面板单独取数的列表，自选行情由主循环统一推送
 import {
   FLOW_FETCH_SIZE,
   INDEX_CODES,
@@ -16,8 +15,8 @@ import {
   getStockQuoteList,
   getUsStockList,
 } from "../services/marketApi";
-import { formatClock, getUsSession, isTradingTime } from "../utils/time";
-import { toFlowRow, toGlobalRow, toRankRow, toRow } from "./viewRows";
+import { formatStamp, getUsSession, isTradingTime } from "../utils/time";
+import { quoteRow, toFlowRow, toGlobalRow, toRow } from "./viewRows";
 import type { ListKey, RankDir, ToView } from "../shared/protocol";
 import type { Stock } from "../types";
 
@@ -30,12 +29,6 @@ export interface ListPayload {
   codes: string[];
   // 数据真实的取数成功时刻（毫秒）；命中缓存时早于本次调用
   fetchedAt: number | null;
-}
-
-// 顶栏时间取缓存记录的取数成功时刻：命中缓存时不会显示成当前时间；
-// 取数失败没有成功时刻，退回当前时间，与列表为空的状态一致
-function stamp(fetchedAt: number | null): string {
-  return formatClock(new Date(fetchedAt ?? Date.now()));
 }
 
 // 大盘指数与全球行情同一套刷新；昨日涨跌按天缓存，当天不再重复请求
@@ -51,7 +44,7 @@ async function loadIndex(): Promise<ListPayload> {
     ...global.data.map((s) => toGlobalRow(s, prevMap.get(s.code))),
   ];
   return {
-    msg: { type: "index", items, time: stamp(domestic.fetchedAt) },
+    msg: { type: "index", items, time: formatStamp(domestic.fetchedAt) },
     // 全球行情不支持展开，只有 A 股指数进入可展开代码集合
     codes: domestic.data.map((r) => r.code),
     fetchedAt: domestic.fetchedAt,
@@ -92,7 +85,7 @@ async function loadSector(): Promise<ListPayload> {
     msg: {
       type: "sector",
       items,
-      time: stamp(fetchedAt),
+      time: formatStamp(fetchedAt),
       usSession: getUsSession(),
       cnSession: isTradingTime(new Date()) ? "open" : "closed",
     },
@@ -106,9 +99,9 @@ async function loadRank(dir: RankDir): Promise<ListPayload> {
   const asc = dir === "down" || dir === "outflow";
   if (dir === "up" || dir === "down") {
     const { data, fetchedAt } = await getRankList(asc, RANK_SIZE);
-    const items = data.map(toRankRow);
+    const items = data.map((item) => quoteRow(item));
     return {
-      msg: { type: "rank", dir, items, time: stamp(fetchedAt) },
+      msg: { type: "rank", dir, items, time: formatStamp(fetchedAt) },
       codes: items.map((r) => r.code),
       fetchedAt,
     };
@@ -116,7 +109,7 @@ async function loadRank(dir: RankDir): Promise<ListPayload> {
   const { data, fetchedAt } = await getMoneyFlowList(asc, FLOW_FETCH_SIZE);
   const items = data.slice(0, RANK_SIZE).map(toFlowRow);
   return {
-    msg: { type: "rank", dir, items, time: stamp(fetchedAt) },
+    msg: { type: "rank", dir, items, time: formatStamp(fetchedAt) },
     codes: items.map((r) => r.code),
     fetchedAt,
   };

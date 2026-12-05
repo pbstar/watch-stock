@@ -5,8 +5,7 @@ import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
 import type { MinutePoint, Stock, StockQuote } from "../types";
 
-// 通用腾讯响应分行解析：按变量名中的代码匹配（v_s_sh600519 / v_sh600519），
-// 避免返回行数与请求数不一致时按下标对齐导致数据错位
+// 按变量名中的代码匹配（v_s_ 前缀可省略），避免返回行序与请求不一致时错位
 function parseLines<T>(
   text: string,
   codes: string[],

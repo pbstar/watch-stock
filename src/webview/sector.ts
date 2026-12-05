@@ -1,7 +1,7 @@
 // 板块对照：定宽多列平铺，每格为 主题 + A 股 / 美股涨跌幅
 import type { CnSession, SectorItem, UsSession } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
-import { numCell } from "./cells";
+import { EMPTY_HTML, numCell } from "./cells";
 
 // 交易时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后；美股收盘时段展示最近一次常规收盘数据
 const SESSION_LABEL: Record<CnSession | UsSession, string> = {
@@ -11,8 +11,7 @@ const SESSION_LABEL: Record<CnSession | UsSession, string> = {
   post: "盘后",
 };
 
-// 涨跌幅单元格：市场标签由样式里的 ::before 标注，缺数据一侧显示占位符；
-// 数值与列表页同样右对齐
+// 涨跌幅单元格：缺数据一侧显示占位符，市场标签由 CSS ::before 标注
 function pct(value: string, market: "cn" | "us"): string {
   return numCell(
     value ? signed(value, "%") : "-",
@@ -34,7 +33,7 @@ export function renderSector(
   usSession: UsSession,
 ): void {
   if (!items.length) {
-    el.innerHTML = '<div class="empty">暂无数据</div>';
+    el.innerHTML = EMPTY_HTML;
     return;
   }
   const cells = [...items]

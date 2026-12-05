@@ -19,8 +19,7 @@ export interface CacheOptions<T> {
   ttl: number;
   // 真实取数，失败需抛出，异常处理统一由本层负责
   load: () => Promise<T[]>;
-  // 空结果是否写入缓存，默认写入；源接口异常时会返回空数据要传 false，
-  // 否则“暂无数据”会钉在面板上整整一个 TTL
+  // 空结果是否写入缓存；源接口异常返回空数据时传 false，避免“暂无数据”钉住一个 TTL
   cacheEmpty?: boolean;
 }
 
@@ -32,19 +31,10 @@ const inflight = new Map<
   { epoch: number; promise: Promise<CacheResult<unknown>> }
 >();
 
-// 条目上限，超出后先清理过期项，再按写入先后淘汰，避免长跑会话里 key 无限堆积
-const MAX_ENTRIES = 200;
-
-function prune(): void {
-  if (store.size < MAX_ENTRIES) return;
-  const now = Date.now();
-  for (const [key, entry] of store) {
-    if (now >= entry.expireAt) store.delete(key);
-  }
-  for (const key of store.keys()) {
-    if (store.size < MAX_ENTRIES) break;
-    store.delete(key);
-  }
+// 按代码清理内存缓存的条目，不传 code 则全部清空
+export function clearCodeCache<T>(map: Map<string, T>, code?: string): void {
+  if (code) map.delete(code);
+  else map.clear();
 }
 
 // 清空全部缓存：在途请求的结果不再回写，下一次读取重新取数
@@ -84,7 +74,6 @@ export async function cachedFetch<T>(
         const fetchedAt = Date.now();
         // 清空后不再回写：刷新期间发出的旧请求不能把过期数据写回缓存
         if (myEpoch === epoch && (cacheEmpty || data.length > 0)) {
-          prune();
           store.set(key, { data, fetchedAt, expireAt: fetchedAt + ttl });
         }
         return { data, fetchedAt };

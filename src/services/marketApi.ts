@@ -27,26 +27,11 @@ import type {
 // 批量行情源：sina 含五档封单，tencent 简版在集合竞价等新浪缺数据时段兜底
 type QuoteSource = "sina" | "tencent";
 
-// 股票维度的缓存 key 形如 <源>:<类型>:<代码...>，构造与解析共用同一套约定：
-// invalidateQuote 靠解析反解出代码做按股票失效，改这里的格式必须两边一起改
-function stockKey(
-  source: QuoteSource,
-  kind: "quote" | "full" | "minute",
-  codes: string[],
-): string {
-  return `${source}:${kind}:${codes.join(",")}`;
-}
-
+// 股票缓存 key 形如 <源>:<类型>:<代码...>，invalidateQuote 按同一格式反解代码
 const STOCK_KEY_RE = /^(sina|tencent):(quote|full|minute):(.+)$/;
 
-// 代码归一化：小写、去重、排序，保证调用顺序不同也能命中同一份缓存
-function normalizeCodes(codes: string[]): string[] {
-  return [...new Set(codes.map((c) => c.toLowerCase()))].sort();
-}
-
-// 调用方顺序的代码列表（小写去重，保持先后）：请求时可乱序，
-// 但返回结果必须按展示顺序对齐（板块与指数字典序不等于展示序）
-function requestOrder(codes: string[]): string[] {
+// 代码归一化：小写、去重、保持调用顺序
+function uniqueCodes(codes: string[]): string[] {
   const seen = new Set<string>();
   const list: string[] = [];
   for (const code of codes) {
@@ -66,22 +51,22 @@ function orderBy<T extends { code: string }>(rows: T[], codes: string[]): T[] {
     .filter((r): r is T => r !== undefined);
 }
 
-// 批量取股票维度的行情：缓存 key 用归一化后的代码，调用顺序不同也命中同一份缓存；
-// 返回前再按调用方顺序还原。行情与详情同属行情类，共用 QUOTE_CACHE_TTL
-async function fetchQuoteRows<T extends { code: string }>(
-  source: QuoteSource,
-  kind: "quote" | "full",
+// 批量行情公共流程：key 取排序后的代码集合，返回按调用方顺序还原
+async function fetchRows<T extends { code: string }>(
+  keyPrefix: string,
   codes: string[],
   load: (list: string[]) => Promise<T[]>,
+  cacheEmpty = true,
 ): Promise<CacheResult<T>> {
-  if (!codes?.length) return { data: [], fetchedAt: null };
-  const list = normalizeCodes(codes);
+  const list = uniqueCodes(codes);
+  if (!list.length) return { data: [], fetchedAt: null };
   const { data, fetchedAt } = await cachedFetch<T>({
-    key: stockKey(source, kind, list),
+    key: `${keyPrefix}:${[...list].sort().join(",")}`,
     ttl: QUOTE_CACHE_TTL,
+    cacheEmpty,
     load: () => load(list),
   });
-  return { data: orderBy(data, requestOrder(codes)), fetchedAt };
+  return { data: orderBy(data, list), fetchedAt };
 }
 
 // 批量行情（自选/指数/板块）：早盘集合竞价新浪无数据，切腾讯简版
@@ -91,7 +76,7 @@ export async function getStockList(
   const source: QuoteSource = isMorningAuctionTime(new Date())
     ? "tencent"
     : "sina";
-  return fetchQuoteRows(source, "quote", codes, (list) =>
+  return fetchRows(`${source}:quote`, codes, (list) =>
     source === "sina" ? sina.fetchQuote(list) : tencent.fetchSimpleQuotes(list),
   );
 }
@@ -100,7 +85,7 @@ export async function getStockList(
 export async function getStockQuoteList(
   codes: string[],
 ): Promise<CacheResult<StockQuote>> {
-  return fetchQuoteRows("tencent", "full", codes, (list) =>
+  return fetchRows("tencent:full", codes, (list) =>
     tencent.fetchFullQuotes(list),
   );
 }
@@ -109,15 +94,7 @@ export async function getStockQuoteList(
 export async function getUsStockList(
   codes: string[],
 ): Promise<CacheResult<Stock>> {
-  if (!codes?.length) return { data: [], fetchedAt: null };
-  const list = normalizeCodes(codes);
-  const { data, fetchedAt } = await cachedFetch<Stock>({
-    key: `sina:us:${list.join(",")}`,
-    ttl: QUOTE_CACHE_TTL,
-    cacheEmpty: false,
-    load: () => sina.fetchQuote(list),
-  });
-  return { data: orderBy(data, requestOrder(codes)), fetchedAt };
+  return fetchRows("sina:us", codes, (list) => sina.fetchQuote(list), false);
 }
 
 // 全球经济数据：与指数行情共用刷新节奏，空结果不缓存，下一轮自动重试
@@ -174,7 +151,7 @@ export async function getStockMinute(
 ): Promise<CacheResult<MinutePoint>> {
   const key = code.toLowerCase();
   return cachedFetch<MinutePoint>({
-    key: stockKey("tencent", "minute", [key]),
+    key: `tencent:minute:${key}`,
     ttl: MINUTE_CACHE_TTL,
     load: () => tencent.fetchMinute(key),
   });
