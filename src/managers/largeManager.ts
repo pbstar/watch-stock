@@ -1,5 +1,6 @@
 // 大单异动监控：基于最近多次刷新的成交额变化
 import { sendRateLimitMsg } from "../utils/msg";
+import { clearCodeCache } from "../utils/cache";
 import { safeNumber } from "../utils/stock";
 import { formatAmount } from "../shared/format";
 import type { Stock } from "../types";
@@ -62,11 +63,7 @@ function getLargeChangeMessage(history: LargeSnapshot[], stock: Stock): string {
 
 // 清除指定股票的大单缓存，不传 code 则清空全部
 export function clearLargeTipCache(code?: string): void {
-  if (code) {
-    largeTipCache.delete(code);
-  } else {
-    largeTipCache.clear();
-  }
+  clearCodeCache(largeTipCache, code);
 }
 
 // 检查并通知大单异动

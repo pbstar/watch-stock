@@ -1,5 +1,5 @@
 // 行情数据刷新与定时器调度
-import { config, getIsVisible } from "./config";
+import { config } from "./config";
 import { getStockList, clearMarketCache } from "./services/marketApi";
 import {
   calculateLockInfo,
@@ -10,6 +10,7 @@ import { checkLargeTip, clearLargeTipCache } from "./managers/largeManager";
 import { checkAlarms } from "./managers/alarmManager";
 import {
   formatDateKey,
+  getUsSession,
   isTradingTime,
   isMorningAuctionTime,
   isAfternoonAuctionTime,
@@ -68,12 +69,8 @@ async function doRefreshData(
   clearDailyCaches(now);
 
   const stocks = config.getStocks();
-  // 数据源由 getStockList 按当前时段选择，集合竞价会自动切到腾讯简版；
-  // fetchedAt 是数据真实的取数成功时刻，面板顶栏按它显示
-  const result =
-    stocks.length > 0
-      ? await getStockList(stocks)
-      : { data: [] as Stock[], fetchedAt: null };
+  // 数据源按时段自动选择（集合竞价切腾讯简版），顶栏时间取真实取数时刻
+  const result = await getStockList(stocks);
   const stockInfos = result.data;
 
   for (const stock of stockInfos) {
@@ -89,7 +86,7 @@ async function doRefreshData(
   }
 
   state.stockView.onMainTick(stockInfos, now, result.fetchedAt);
-  if (getIsVisible(state, now)) {
+  if (state.statusBar.visible) {
     state.statusBar.render(stocks, stockInfos);
   } else {
     state.statusBar.setHidden();
@@ -120,14 +117,13 @@ export function startRefreshTimer(state: AppState): void {
   state.refreshTimer = setInterval(() => {
     const now = new Date();
     if (!isTradingTime(now)) {
-      if (config.getAutoHideByMarket() && state.userForced === null) {
-        state.statusBar.setHidden();
-      }
+      // 美股盘前 / 盘中 / 盘后 / 夜盘仍在交易，可见的板块页跟随刷新
+      if (getUsSession(now) !== "closed") state.stockView.onOffHoursTick(now);
       return;
     }
     // 状态栏隐藏、股票面板不可见且无监控需求时，跳过本次数据拉取
     if (
-      !getIsVisible(state, now) &&
+      !state.statusBar.visible &&
       !state.stockView.visible &&
       !hasMonitoringNeeds()
     ) {

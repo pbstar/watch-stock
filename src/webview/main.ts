@@ -1,9 +1,23 @@
 // webview 入口：tab 切换、消息分发与面板状态
-import type { RankDir, Tab, ToHost, ToView } from "../shared/protocol";
+import type {
+  FlowRowItem,
+  RankDir,
+  RowItem,
+  Tab,
+  ToHost,
+  ToView,
+} from "../shared/protocol";
 import { DetailBlock } from "./detail";
-import { bar, content } from "./dom";
-import { render } from "./render";
-import { createViewState, type PersistentState } from "./viewState";
+import { bar, content, render } from "./render";
+import {
+  createViewState,
+  type ListData,
+  type PersistentState,
+  type SectorSort,
+} from "./viewState";
+
+// 排行写入视图：dir 决定行类型，借联合索引一次赋值
+type RankWrite = Record<RankDir, ListData<RowItem | FlowRowItem>>;
 
 declare function acquireVsCodeApi(): {
   postMessage(msg: ToHost): void;
@@ -24,6 +38,17 @@ bar.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
   if (target.closest(".refresh")) {
     vscode.postMessage({ type: "refresh" });
+    return;
+  }
+  // 板块排序纯前端完成，数据已全部在手，无需向扩展端取数
+  const sort = target.closest<HTMLElement>(".sector-sort")?.dataset.sort as
+    | SectorSort
+    | undefined;
+  if (sort) {
+    if (sort !== state.sectorSort) {
+      state.sectorSort = sort;
+      render(state);
+    }
     return;
   }
   // 榜单切换：先切到该榜上次的数据，再由扩展端单独刷新这一份
@@ -73,16 +98,18 @@ window.addEventListener("message", (e: MessageEvent<ToView>) => {
       state.data.index = { items: msg.items, time: msg.time };
       break;
     case "sector":
-      state.data.sector = { items: msg.items, time: msg.time };
+      state.data.sector = {
+        items: msg.items,
+        time: msg.time,
+        usSession: msg.usSession,
+        cnSession: msg.cnSession,
+      };
       break;
     case "rank":
-      // 行情行与资金行分两支赋值：两段代码相同，但各自收窄了 msg.dir 对应的
-      // items 类型；合并成一次赋值时 TS 会把索引类型算成交叉类型而报错
-      if (msg.dir === "up" || msg.dir === "down") {
-        state.data.rank[msg.dir] = { items: msg.items, time: msg.time };
-      } else {
-        state.data.rank[msg.dir] = { items: msg.items, time: msg.time };
-      }
+      (state.data.rank as RankWrite)[msg.dir] = {
+        items: msg.items,
+        time: msg.time,
+      };
       break;
     case "colorful":
       document.body.classList.toggle("colorful", msg.value);

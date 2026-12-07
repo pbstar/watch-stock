@@ -1,9 +1,14 @@
 // 按当前标签渲染面板：内容区交给列表或网格，展开行的详情块由列表负责落位
 import type { ViewState } from "./viewState";
 import { flowCells, quoteCells } from "./cells";
-import { content, time } from "./dom";
 import { renderList } from "./list";
-import { renderSector } from "./sector";
+import { renderSector, sectorNoteText } from "./sector";
+
+// 面板固定的 DOM 节点，导入时一次取好（脚本在 body 末尾加载，此时节点已就绪）
+export const bar = document.querySelector<HTMLElement>(".bar")!;
+export const content = document.querySelector<HTMLElement>("#content")!;
+export const time = document.querySelector<HTMLElement>("#time")!;
+export const note = document.querySelector<HTMLElement>("#sector-note")!;
 
 // 顶栏时间只取当前列表自己的刷新时刻，与状态栏及其他列表无关
 function currentTime(state: ViewState): string {
@@ -20,11 +25,17 @@ export function render(state: ViewState): void {
   document.querySelectorAll<HTMLElement>(".subtab").forEach((el) => {
     el.classList.toggle("active", el.dataset.dir === state.rankDir);
   });
-  // 榜单切换只在排行标签下露出
+  document.querySelectorAll<HTMLElement>(".sector-sort").forEach((el) => {
+    el.classList.toggle("active", el.dataset.sort === state.sectorSort);
+  });
+  // 榜单切换与板块排序只在对应标签下露出
   document.body.classList.toggle("ranking", state.tab === "rank");
+  document.body.classList.toggle("sector", state.tab === "sector");
   time.textContent = currentTime(state);
   if (state.tab === "sector") {
-    renderSector(content, state.data.sector.items);
+    const { items, cnSession, usSession } = state.data.sector;
+    note.textContent = sectorNoteText(cnSession, usSession);
+    renderSector(content, items, state.sectorSort);
     return;
   }
   if (state.tab === "rank") {

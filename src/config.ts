@@ -1,8 +1,7 @@
 // VS Code 配置统一访问入口
 import * as vscode from "vscode";
 import { isValidStockCode, type StockSortType } from "./utils/stock";
-import { isTradingTime } from "./utils/time";
-import type { Alarm, AppState } from "./types";
+import type { Alarm } from "./types";
 
 const SECTION = "watch-stock";
 
@@ -13,7 +12,6 @@ export interface ConfigShape {
   showMiniName: boolean;
   stockMiniNames: Record<string, string>;
   showChangeValue: boolean;
-  autoHideByMarket: boolean;
   priceAlarms: Alarm[];
   enableLockTip: boolean;
   enableLargeTip: boolean;
@@ -28,7 +26,6 @@ const DEFAULTS: ConfigShape = {
   showMiniName: false,
   stockMiniNames: {},
   showChangeValue: false,
-  autoHideByMarket: false,
   priceAlarms: [],
   enableLockTip: false,
   enableLargeTip: false,
@@ -42,19 +39,13 @@ function raw(): vscode.WorkspaceConfiguration {
 }
 
 function read<K extends keyof ConfigShape>(key: K): ConfigShape[K] {
-  try {
-    return raw().get<ConfigShape[K]>(key, DEFAULTS[key]);
-  } catch {
-    // 配置读取异常时回退到默认值
-    return DEFAULTS[key];
-  }
+  return raw().get<ConfigShape[K]>(key, DEFAULTS[key]);
 }
 
-// 过滤非法代码并统一转小写：与行情源返回的代码、闹钟存储的代码保持一致
+// 过滤非法代码、去重并统一转小写：与行情源返回的代码、闹钟存储的代码保持一致
 function sanitizeStocks(codes: string[]): string[] {
-  return codes
-    .filter((c) => isValidStockCode(c))
-    .map((c) => c.toLowerCase());
+  const valid = codes.filter((c) => isValidStockCode(c));
+  return [...new Set(valid.map((c) => c.toLowerCase()))];
 }
 
 // 统一配置访问入口
@@ -83,7 +74,6 @@ export const config = {
   getShowMiniName: () => read("showMiniName"),
   getStockMiniNames: () => read("stockMiniNames"),
   getShowChangeValue: () => read("showChangeValue"),
-  getAutoHideByMarket: () => read("autoHideByMarket"),
   getEnableLockTip: () => read("enableLockTip"),
   getEnableLargeTip: () => read("enableLargeTip"),
   getShowLockCount: () => read("showLockCount"),
@@ -99,18 +89,9 @@ export const config = {
   },
 };
 
-// 配置变更是否需要触发刷新：仅闹钟列表变化时不刷新（闹钟增删不影响显示，
-// 下个轮询周期自然检查；也避免 checkAlarms 在刷新中写配置引起连锁刷新）
+// 是否需要刷新：忽略闹钟列表变化，避免 checkAlarms 刷新中写配置引起连锁刷新
 export function affectsRefresh(e: vscode.ConfigurationChangeEvent): boolean {
   return (Object.keys(DEFAULTS) as (keyof ConfigShape)[])
     .filter((key) => key !== "priceAlarms")
     .some((key) => e.affectsConfiguration(`${SECTION}.${key}`));
-}
-
-// 状态栏是否应该显示
-export function getIsVisible(state: AppState, now?: Date): boolean {
-  if (state.userForced !== null) return state.userForced;
-  return config.getAutoHideByMarket()
-    ? isTradingTime(now ?? new Date())
-    : true;
 }

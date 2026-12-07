@@ -1,12 +1,17 @@
-.gitignore
-.vscodeignore
-.vscode/
+# 开发文件与源码不打进 VSIX
 .git/
-node_modules/
-src/
+.vscode/
+.vscodeignore
+.gitignore
+.DS_Store
+**/.DS_Store
+src/**
+**/*.ts
+**/*.map
 package-lock.json
 tsconfig.json
 esbuild.config.mjs
-**/*.ts
-**/*.map
-**/*.vsix
+*.vsix
+
+# 代码已 bundle 进 dist/extension.js，运行时不需要 node_modules
+node_modules/**

@@ -18,7 +18,6 @@ export function activate(context: vscode.ExtensionContext): void {
     stockView: new StockViewProvider(context.extensionUri, () =>
       refreshData(state),
     ),
-    userForced: null,
     refreshTimer: null,
   };
   appState = state;

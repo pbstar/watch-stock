@@ -1,6 +1,6 @@
 // 新浪数据源：批量行情、涨跌榜、资金榜、股票搜索（只负责取数与解析，不含缓存）
 import { get, getGbk } from "../utils/http";
-import { formatDateKey } from "../utils/time";
+import { formatDateKey, getUsSession } from "../utils/time";
 import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
 import type {
@@ -47,20 +47,52 @@ function parseQuote(code: string, data: string): Stock | null {
   };
 }
 
+// 新浪响应按变量名解析为 code → 数据串，避免依赖返回顺序
+function parseSinaLines(text: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const m = line.match(/var hq_str_([^=]+)="([^"]*)"/);
+    if (m?.[2]) map.set(m[1], m[2]);
+  }
+  return map;
+}
+
+// gb_ 行字段：0 名称、1 常规价、2/4 涨跌%与涨跌额、12 市值、21-23 扩展时段（盘前/盘后/夜盘）价与涨跌、24 扩展时段时间、25 常规收盘时间、26 昨收
+function parseUsQuote(code: string, data: string): Stock | null {
+  const parts = data.split(",");
+  const name = parts[0]?.trim() || "";
+  const session = getUsSession();
+  const inExtendedSession =
+    session === "pre" || session === "post" || session === "overnight";
+  // 扩展价缺失（该标的未参与此时段）时退回最近常规收盘，避免个别标的空行
+  const useExtended = inExtendedSession && safeNumber(parts[21]) > 0;
+  const current = safeNumber(useExtended ? parts[21] : parts[1]);
+  if (!name || current <= 0) return null;
+
+  return {
+    name,
+    code,
+    current: current.toFixed(2),
+    changeValue: safeNumber(useExtended ? parts[23] : parts[4]).toFixed(2),
+    changePercent: safeNumber(useExtended ? parts[22] : parts[2]).toFixed(2),
+    amount: 0,
+    isETF: true,
+    dateTime: useExtended ? (parts[24] ?? "") : (parts[25] ?? ""),
+    marketCap: safeNumber(parts[12]),
+  };
+}
+
 // 批量行情（codes 需为小写标准代码，与接口返回的变量名一致）
 export async function fetchQuote(codes: string[]): Promise<Stock[]> {
   const url = `https://hq.sinajs.cn/list=${codes.join(",")}`;
-  const text = await getGbk(url);
-  const codeSet = new Set(codes);
-  return text
-    .split("\n")
-    .map((line) => {
-      const m = line.match(/var hq_str_([^=]+)="([^"]+)"/);
-      const code = m?.[1]?.toLowerCase();
-      if (code && m?.[2] && codeSet.has(code)) {
-        return parseQuote(code, m[2]);
-      }
-      return null;
+  const rawMap = parseSinaLines(await getGbk(url));
+  return codes
+    .map((code) => {
+      const data = rawMap.get(code);
+      if (!data) return null;
+      return code.startsWith("gb_")
+        ? parseUsQuote(code, data)
+        : parseQuote(code, data);
     })
     .filter((v): v is Stock => v !== null);
 }
@@ -117,8 +149,7 @@ export async function fetchMoneyFlow(
 
   const rows: MoneyFlowItem[] = [];
   for (const d of list) {
-    // 接口是「全市场个股 + 基金」口径，货基与国债 ETF 体量极大、常年占据榜单两端，
-    // 按基金特征剔除；另有少量行没有名称（返回布尔 false），一并跳过
+    // 接口为「个股 + 基金」口径：剔除基金，以及没有名称（布尔 false）的脏行
     if (typeof d?.name !== "string" || !d.name || !d.symbol) continue;
     if (isFund(d.symbol, d.name, safeNumber(d.trade))) continue;
     rows.push({
@@ -178,20 +209,13 @@ export async function fetchGlobalQuotes(
   items: CodeNameConfig[],
 ): Promise<Stock[]> {
   const url = `https://hq.sinajs.cn/list=${items.map((i) => i.code).join(",")}`;
-  const text = await getGbk(url);
-
-  // 按变量名取原始行，避免依赖返回顺序
-  const rawMap = new Map<string, string[]>();
-  for (const line of text.split("\n")) {
-    const match = line.match(/var hq_str_([^=]+)="([^"]*)"/);
-    if (match) rawMap.set(match[1], match[2].split(","));
-  }
+  const rawMap = parseSinaLines(await getGbk(url));
 
   const rows: Stock[] = [];
   for (const item of items) {
-    const fields = rawMap.get(item.code);
-    if (!fields) continue;
-    const parsed = parseHfQuote(fields);
+    const data = rawMap.get(item.code);
+    if (!data) continue;
+    const parsed = parseHfQuote(data.split(","));
     if (!parsed) continue;
     rows.push({
       name: item.name,

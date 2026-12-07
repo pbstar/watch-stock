@@ -8,7 +8,7 @@ export interface DetailData {
   minute: MinutePoint[];
 }
 
-// compact 为精简模式（指数）：指数无换手、市盈等个股指标，只保留行情与成交
+// compact 为精简模式（指数）：指数无换手、量比等个股指标，只保留行情与成交
 function metricsHtml(q: DetailQuote, compact: boolean): string {
   const d = decOf(q.isETF);
   const items: [string, string][] = [
@@ -22,7 +22,6 @@ function metricsHtml(q: DetailQuote, compact: boolean): string {
     items.push(
       ["换手", q.turnoverRatio ? `${fmtNum(q.turnoverRatio)}%` : "-"],
       ["量比", fmtNum(q.volumeRatio)],
-      ["市盈", q.pe ? fmtNum(q.pe) : "-"],
       ["市值", formatMoney(q.totalMarket)],
     );
   }
@@ -38,7 +37,7 @@ export class DetailBlock {
   constructor(private readonly compact: boolean) {
     this.element = document.createElement("div");
     this.element.className = "detail";
-    this.element.innerHTML = `<div class="metrics"><span class="info">加载中</span></div>
+    this.element.innerHTML = `<div class="metrics">加载中</div>
     <div class="hover"></div>
     <div class="chart"></div>`;
   }
@@ -46,10 +45,10 @@ export class DetailBlock {
   // 数据到达：先更新指标文字再画图，悬停读数与鼠标事件不受影响
   update(data: DetailData | undefined): void {
     this.data = data;
-    const info = this.element.querySelector<HTMLElement>(".info")!;
-    if (!data) info.innerHTML = "加载中";
-    else if (!data.quote) info.innerHTML = "暂无数据";
-    else info.innerHTML = metricsHtml(data.quote, this.compact);
+    const metrics = this.element.querySelector<HTMLElement>(".metrics")!;
+    if (!data) metrics.textContent = "加载中";
+    else if (!data.quote) metrics.textContent = "暂无数据";
+    else metrics.innerHTML = metricsHtml(data.quote, this.compact);
     this.draw();
   }
 
@@ -63,8 +62,7 @@ export class DetailBlock {
     this.draw();
   }
 
-  // 已挂载且换了一份新数据才真正重画：未挂载期间到达的分时留到挂载后补画，
-  // 列表重建搬动详情块时节点内容未丢，不重复绘制
+  // 已挂载且换了一份新数据才重画；未挂载期间的数据留到挂载后补画
   private draw(): void {
     const data = this.data;
     const quote = data?.quote;

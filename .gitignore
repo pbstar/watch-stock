@@ -1,8 +1,4 @@
-node_modules
+node_modules/
+dist/
+*.vsix
 .DS_Store
-dist
-dist-ssr
-*.local
-pnpm-debug
-stats.html
-.idea

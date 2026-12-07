@@ -7,10 +7,9 @@
   --avg: var(--fg);
   --vol-up: 0.55;
   --vol-dn: 0.2;
-  /* 行情行固定宽度，不随面板宽度变化；分时图宽度见 .chart */
-  --list-w: 500px;
-  /* 展开标记列宽与列间距：详情区缩进依赖两者对齐到名称列 */
-  --marker-w: 1.2em;
+  /* 展开标记列宽、代码列宽与列间距：详情区缩进按三者对齐到名称列 */
+  --marker-w: 1ch;
+  --code-w: 8ch;
   --row-gap: 12px;
 }
 
@@ -63,6 +62,7 @@ body {
 
 .tab,
 .subtab,
+.sector-sort,
 .refresh {
   cursor: pointer;
   color: var(--dim);
@@ -71,19 +71,22 @@ body {
 
 .tab:hover,
 .subtab:hover,
+.sector-sort:hover,
 .refresh:hover,
 .tab.active,
-.subtab.active {
+.subtab.active,
+.sector-sort.active {
   color: var(--fg);
 }
 
 .tab.active,
-.subtab.active {
+.subtab.active,
+.sector-sort.active {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-/* 榜单切换：靠位置而不是字号与顶部标签拉开层级 */
+/* 榜单切换：第二行，靠位置而不是字号与顶部标签拉开层级 */
 .subtabs {
   display: none;
   flex-basis: 100%;
@@ -94,6 +97,25 @@ body.ranking .subtabs {
   display: flex;
 }
 
+/* 板块表头：时段说明与排序切换同一行，仅板块标签下露出 */
+.sector-head {
+  display: none;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+body.sector .sector-head {
+  display: flex;
+}
+
+.sector-sorts {
+  display: flex;
+  gap: 12px;
+}
+
 /* 刷新时间固定占位，首次进入某个列表、时间还没回来时不挤动刷新按钮 */
 .time {
   margin-left: auto;
@@ -102,34 +124,36 @@ body.ranking .subtabs {
   color: var(--dim);
 }
 
-/* 行情行：固定宽度，列宽以 ch 兜底；名称与尾列各留 11ch，尾列需容纳「昨 +41.53%」 */
+/* 行情行：按内容上限以 ch 固定列宽，名称超长省略 */
 .row {
   display: grid;
   grid-template-columns:
-    var(--marker-w) minmax(9ch, 1fr) minmax(11ch, 1.5fr) minmax(8ch, 1fr)
-    minmax(7ch, 1fr) minmax(8ch, 1fr) minmax(11ch, 1.5fr);
+    var(--marker-w) var(--code-w) 9ch 8ch 7ch 7ch 9ch;
   gap: 0 var(--row-gap);
-  width: var(--list-w);
   white-space: nowrap;
+}
+
+/* 只有带展开标记的行可点击；全球行情等不可展开的行保持默认光标 */
+.row:not([data-no-expand]) {
   cursor: pointer;
 }
 
-.row:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-
-/* 名称列吸收剩余宽度；超长时省略，避免挤到右侧数值列 */
-.row .name {
+/* 名称列超长时省略，避免挤动后面的列 */
+.name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.row .num {
+/* 数值列统一右对齐；板块页带市场标签时，标签贴列左、数值贴列右 */
+.num {
   text-align: right;
 }
 
-.marker {
-  color: var(--dim);
+/* 列表行与板块格共用悬停底色 */
+.row:hover,
+.sector-cell:hover {
+  background: var(--vscode-list-hoverBackground);
 }
 
 .empty {
@@ -137,9 +161,10 @@ body.ranking .subtabs {
   color: var(--dim);
 }
 
-/* 行内展开详情：占满面板宽度，指标超宽时在详情区内换行 */
+/* 行内展开详情：占满面板宽度，左缘对齐名称列，指标超宽时在详情区内换行 */
 .detail {
-  padding: 2px 0 8px calc(var(--marker-w) + var(--row-gap));
+  padding: 2px 0 8px
+    calc(var(--marker-w) + var(--row-gap));
 }
 
 /* 指标放得下就一行，超宽在详情区内换行 */
@@ -148,11 +173,6 @@ body.ranking .subtabs {
   flex-wrap: wrap;
   gap: 0 16px;
   color: var(--dim);
-}
-
-/* 指标容器不占布局，内部各项直接参与 flex 换行 */
-.metrics .info {
-  display: contents;
 }
 
 .metrics b {
@@ -187,7 +207,8 @@ body.ranking .subtabs {
 }
 
 .line-up,
-.line-dn {
+.line-dn,
+.avg-line {
   fill: none;
   stroke-width: 1;
   stroke-opacity: 0.7;
@@ -204,12 +225,8 @@ body.ranking .subtabs {
 
 /* 分时均价线：虚线以区分价格线，彩色模式下取黄色 */
 .avg-line {
-  fill: none;
   stroke: var(--avg);
-  stroke-width: 1;
-  stroke-opacity: 0.7;
   stroke-dasharray: 3 3;
-  shape-rendering: crispEdges;
 }
 
 .vol-up {
@@ -233,15 +250,45 @@ body.ranking .subtabs {
   display: none;
 }
 
-/* 板块网格：等宽流式 */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15ch, 1fr));
-  gap: 0 16px;
+/* 板块对照：定宽多列平铺，格子宽度不随面板拉伸，文字统一左对齐 */
+.sector-note {
+  color: var(--dim);
 }
 
-.cell {
+.sector-grid {
+  --sector-name-w: 7.8ch;
+  --sector-cn-w: 8.2ch;
+  --sector-us-w: 9ch;
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fill, calc(
+      var(--sector-name-w) + var(--sector-cn-w) + var(--sector-us-w) +
+        var(--row-gap) * 2
+    ));
+  gap: 0 60px;
+}
+
+.sector-cell {
+  display: grid;
+  grid-template-columns: var(--sector-name-w) var(--sector-cn-w) var(--sector-us-w);
+  gap: 0 var(--row-gap);
+  align-items: center;
+}
+
+.sector-cell .num {
   display: flex;
   justify-content: space-between;
-  white-space: nowrap;
+}
+
+.sector-cell .num::before {
+  flex: none;
+  color: var(--dim);
+}
+
+.sector-cell .cn::before {
+  content: "A";
+}
+
+.sector-cell .us::before {
+  content: "美";
 }

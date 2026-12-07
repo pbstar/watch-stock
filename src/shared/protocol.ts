@@ -5,6 +5,12 @@ export type Tab = "mine" | "index" | "sector" | "rank";
 // 排行方向：涨幅榜 / 跌幅榜 / 资金流入榜 / 资金流出榜
 export type RankDir = "up" | "down" | "inflow" | "outflow";
 
+// 美股交易时段：盘前 / 盘中 / 盘后 / 夜盘 / 收盘
+export type UsSession = "pre" | "open" | "post" | "overnight" | "closed";
+
+// A 股交易状态：盘中 / 收盘
+export type CnSession = "open" | "closed";
+
 // 面板内各自独立刷新的列表：三个标签页与排行下的四个子榜
 export type ListKey = "mine" | "index" | "sector" | RankDir;
 
@@ -40,10 +46,11 @@ export interface FlowRowItem extends BaseRow {
   netRatio: string; // 净额占成交额比文案
 }
 
-// 板块网格项
+// 板块对照项：同一主题的 A 股 / 美股涨跌幅，缺数据的市场为空串
 export interface SectorItem {
   name: string;
-  changePercent: string;
+  cn: string;
+  us: string;
 }
 
 // 展开详情所需指标（StockQuote 的子集，扩展端直接传 StockQuote）
@@ -56,7 +63,6 @@ export interface DetailQuote {
   amount: number;
   turnoverRatio: string;
   volumeRatio: string;
-  pe: number;
   totalMarket: number;
   isETF: boolean;
 }
@@ -65,7 +71,13 @@ export interface DetailQuote {
 export type ToView =
   | { type: "mine"; items: RowItem[]; time: string }
   | { type: "index"; items: RowItem[]; time: string }
-  | { type: "sector"; items: SectorItem[]; time: string }
+  | {
+      type: "sector";
+      items: SectorItem[];
+      time: string;
+      usSession: UsSession;
+      cnSession: CnSession;
+    }
   | { type: "rank"; dir: "up"; items: RowItem[]; time: string }
   | { type: "rank"; dir: "down"; items: RowItem[]; time: string }
   | { type: "rank"; dir: "inflow"; items: FlowRowItem[]; time: string }
