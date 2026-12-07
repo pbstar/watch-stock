@@ -57,13 +57,14 @@ function parseSinaLines(text: string): Map<string, string> {
   return map;
 }
 
-// gb_ 行：0 名称、1-4 常规价与涨跌、12 市值、21-23 盘前盘后价与涨跌、24/25 时段、26 昨收
+// gb_ 行字段：0 名称、1 常规价、2/4 涨跌%与涨跌额、12 市值、21-23 扩展时段（盘前/盘后/夜盘）价与涨跌、24 扩展时段时间、25 常规收盘时间、26 昨收
 function parseUsQuote(code: string, data: string): Stock | null {
   const parts = data.split(",");
   const name = parts[0]?.trim() || "";
   const session = getUsSession();
-  const inExtendedSession = session === "pre" || session === "post";
-  // 扩展价缺失时退回最近常规收盘，避免个别标的空行
+  const inExtendedSession =
+    session === "pre" || session === "post" || session === "overnight";
+  // 扩展价缺失（该标的未参与此时段）时退回最近常规收盘，避免个别标的空行
   const useExtended = inExtendedSession && safeNumber(parts[21]) > 0;
   const current = safeNumber(useExtended ? parts[21] : parts[1]);
   if (!name || current <= 0) return null;

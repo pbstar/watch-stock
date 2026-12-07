@@ -37,8 +37,8 @@ export function buildPanelHtml(
 <span class="sector-head">
 <span class="sector-note" id="sector-note"></span>
 <span class="sector-sorts">
-<span class="sector-sort" data-sort="custom" title="按主题默认顺序">默认排序</span>
-<span class="sector-sort active" data-sort="cn" title="按 A 股涨跌幅降序">A股排序</span>
+<span class="sector-sort active" data-sort="custom" title="按主题默认顺序">默认排序</span>
+<span class="sector-sort" data-sort="cn" title="按 A 股涨跌幅降序">A股排序</span>
 <span class="sector-sort" data-sort="us" title="按美股涨跌幅降序">美股排序</span>
 </span>
 </span>

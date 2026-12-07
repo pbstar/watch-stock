@@ -117,7 +117,7 @@ export function startRefreshTimer(state: AppState): void {
   state.refreshTimer = setInterval(() => {
     const now = new Date();
     if (!isTradingTime(now)) {
-      // 美股盘前 / 盘中 / 盘后仍在交易，可见的板块页跟随刷新
+      // 美股盘前 / 盘中 / 盘后 / 夜盘仍在交易，可见的板块页跟随刷新
       if (getUsSession(now) !== "closed") state.stockView.onOffHoursTick(now);
       return;
     }

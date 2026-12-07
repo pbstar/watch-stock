@@ -4,12 +4,13 @@ import { dirClass, esc, signed } from "../shared/format";
 import { EMPTY_HTML, numCell } from "./cells";
 import type { SectorSort } from "./viewState";
 
-// 交易时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后；美股收盘时段展示最近一次常规收盘数据
+// 交易时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后 / 夜盘；美股休市时段展示最近一次常规收盘数据
 const SESSION_LABEL: Record<CnSession | UsSession, string> = {
   open: "盘中",
   closed: "收盘",
   pre: "盘前",
   post: "盘后",
+  overnight: "夜盘",
 };
 
 // 涨跌幅单元格：缺数据一侧显示占位符，市场标签由 CSS ::before 标注
@@ -38,7 +39,7 @@ const SORTERS = {
   us: byChange((item) => item.us),
 };
 
-// 表头时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后
+// 表头时段文案：A 股只有盘中 / 收盘，美股另有盘前 / 盘后 / 夜盘
 export function sectorNoteText(
   cnSession: CnSession,
   usSession: UsSession,

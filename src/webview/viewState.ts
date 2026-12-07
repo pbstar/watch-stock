@@ -21,7 +21,7 @@ export interface ListData<T> {
   time: string;
 }
 
-// 板块列表额外携带 A 股 / 美股当前时段，表头据此标注盘中 / 收盘与盘前 / 盘中 / 盘后
+// 板块列表额外携带 A 股 / 美股当前时段，表头据此标注盘中 / 收盘与盘前 / 盘中 / 盘后 / 夜盘
 export interface SectorData extends ListData<SectorItem> {
   usSession: UsSession;
   cnSession: CnSession;
@@ -61,7 +61,7 @@ export function createViewState(tab: Tab): ViewState {
     tab,
     // 排行方向与板块排序不持久化，重开面板恢复默认
     rankDir: "up",
-    sectorSort: "cn",
+    sectorSort: "custom",
     data: {
       mine: emptyList(),
       index: emptyList(),

@@ -88,7 +88,7 @@ export class StockViewProvider
     if (this.isDue(this.activeKey, now)) void this.refreshActive();
   }
 
-  // A 股休市时美股仍有盘前 / 盘中 / 盘后行情，只为可见的板块页继续刷新
+  // A 股休市时美股仍有盘前 / 盘中 / 盘后 / 夜盘行情，只为可见的板块页继续刷新
   onOffHoursTick(now: Date): void {
     if (!this.view?.visible || this.activeKey !== "sector") return;
     if (this.isDue("sector", now)) void this.refreshActive();

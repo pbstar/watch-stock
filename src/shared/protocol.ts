@@ -5,8 +5,8 @@ export type Tab = "mine" | "index" | "sector" | "rank";
 // 排行方向：涨幅榜 / 跌幅榜 / 资金流入榜 / 资金流出榜
 export type RankDir = "up" | "down" | "inflow" | "outflow";
 
-// 美股交易时段：盘前 / 盘中 / 盘后 / 收盘
-export type UsSession = "pre" | "open" | "post" | "closed";
+// 美股交易时段：盘前 / 盘中 / 盘后 / 夜盘 / 收盘
+export type UsSession = "pre" | "open" | "post" | "overnight" | "closed";
 
 // A 股交易状态：盘中 / 收盘
 export type CnSession = "open" | "closed";

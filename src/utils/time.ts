@@ -14,11 +14,13 @@ const TIME_AFTERNOON_STABLE_END = 895; // 14:55  午盘稳定交易结束
 const TIME_AFTERNOON_AUCTION_START = 897; // 14:57 午盘集合竞价开始
 const TIME_AFTERNOON_END = 900; // 15:00 午盘收盘/午盘集合竞价结束
 
-// 美东时段（距午夜分钟数）：盘前 4:00-9:30、盘中 9:30-16:00、盘后 16:00-20:00
+// 美东时段（距午夜分钟数）：盘前 4:00-9:30、盘中 9:30-16:00、盘后 16:00-20:00、夜盘 21:00-次日 4:00
+// 每日 20:00-21:00 维护休市；周日晚 21:00 开市，周五 20:00 收市
 const TIME_US_PREMARKET_START = 240;
 const TIME_US_REGULAR_START = 570;
 const TIME_US_REGULAR_END = 960;
 const TIME_US_POSTMARKET_END = 1200;
+const TIME_US_OVERNIGHT_START = 1260;
 
 // 距午夜的分钟数
 function minuteOfDay(now: Date): number {
@@ -118,23 +120,22 @@ const US_TIME_FORMAT = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-// 美股当前时段：盘前 / 盘中 / 盘后，其余时间视为收盘
+// 美股当前时段：夜盘 21:00-次日 4:00，每日 20:00-21:00 维护休市；周五 20:00 收市，周六全天休市
 export function getUsSession(now: Date = new Date()): UsSession {
   const parts = US_TIME_FORMAT.formatToParts(now);
   const field = (type: string) =>
     parts.find((p) => p.type === type)?.value ?? "";
   const weekday = field("weekday");
-  if (weekday === "Sat" || weekday === "Sun") return "closed";
+  if (weekday === "Sat") return "closed";
 
   const minutes = Number(field("hour")) * 60 + Number(field("minute"));
-  if (minutes >= TIME_US_PREMARKET_START && minutes < TIME_US_REGULAR_START) {
-    return "pre";
+  if (weekday === "Sun") {
+    return minutes >= TIME_US_OVERNIGHT_START ? "overnight" : "closed";
   }
-  if (minutes >= TIME_US_REGULAR_START && minutes < TIME_US_REGULAR_END) {
-    return "open";
-  }
-  if (minutes >= TIME_US_REGULAR_END && minutes < TIME_US_POSTMARKET_END) {
-    return "post";
-  }
+  if (minutes < TIME_US_PREMARKET_START) return "overnight";
+  if (minutes < TIME_US_REGULAR_START) return "pre";
+  if (minutes < TIME_US_REGULAR_END) return "open";
+  if (minutes < TIME_US_POSTMARKET_END) return "post";
+  if (minutes >= TIME_US_OVERNIGHT_START) return "overnight";
   return "closed";
 }

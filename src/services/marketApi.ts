@@ -90,7 +90,7 @@ export async function getStockQuoteList(
   );
 }
 
-// 美股行情（板块对照用）：盘中、盘前、盘后都取实时价，与行情同步刷新
+// 美股行情（板块对照用）：盘中、盘前、盘后、夜盘都取实时价，与行情同步刷新
 export async function getUsStockList(
   codes: string[],
 ): Promise<CacheResult<Stock>> {
