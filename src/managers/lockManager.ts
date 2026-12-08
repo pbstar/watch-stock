@@ -20,6 +20,11 @@ export function calculateLockInfo(stock: Stock): LockInfo {
     return { priceType: "err", lockAmount: 0 };
   }
 
+  // 新股上市初期无涨跌幅限制（N 首日、C 创业板/科创板第 2~5 日），不适用涨跌停判定
+  if (/^[NC]/.test(stock.name)) {
+    return { priceType: "none", lockAmount: 0 };
+  }
+
   const limit = getLimitPercent(stock.code);
   const changePercent = safeNumber(stock.changePercent);
   const isLimitUp =
