@@ -12,6 +12,15 @@
 - 🔄 **灵活排序** 支持自定义排序，或按涨跌幅升序/降序排列
 - 👁️ **一键隐藏** 支持快捷键快速切换显示/隐藏状态栏与股票面板
 
+## 📊 特色指标
+
+展开个股或指数详情后，除常规行情外还提供以下指标：
+
+| 指标 | 适用 | 说明 |
+| --- | --- | --- |
+| 昨额 | 个股与指数 | 昨日同一时刻的累计成交额 |
+| 同期额比 | 个股与指数 | 今日当前累计成交额 ÷ 前 4 个交易日同一时刻累计成交额均值 |
+
 ## 🎯 快速开始
 
 ### 安装插件
@@ -45,19 +54,19 @@
 
 点击插件的`扩展设置`或在设置中搜索 `@ext:pbstar.watch-stock`，可配置以下选项：
 
-| 配置项             | 类型    | 默认值         | 说明                                          |
-| ------------------ | ------- | -------------- | --------------------------------------------- |
-| `stocks`           | array   | `["sh000001"]` | 股票代码列表                                  |
-| `priceAlarms`      | array   | `[]`           | 价格闹钟列表                                  |
-| `maxDisplayCount`  | number  | `5`            | 状态栏最大显示股票数量                        |
-| `showMiniName`     | boolean | `false`        | 状态栏是否显示简称，没有配置时截取名称前两位  |
-| `stockMiniNames`   | object  | `{}`           | 股票自定义简称映射，如 `{"sh601318": "平安"}` |
-| `showChangeValue`  | boolean | `false`        | 状态栏是否显示涨跌值                          |
-| `showLockCount`    | boolean | `false`        | 状态栏是否显示封单数量                        |
-| `enableLockTip`    | boolean | `false`        | 是否开启封单异动通知                          |
-| `enableLargeTip`   | boolean | `false`        | 是否开启大单异动通知                          |
-| `enableColorful`   | boolean | `false`        | 股票面板中涨跌以红绿色显示（状态栏不受影响）  |
-| `stockSortType`    | string  | `"custom"`     | 排序方式：custom、changeAsc、changeDesc       |
+| 配置项 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `stocks` | array | `["sh000001"]` | 股票代码列表 |
+| `priceAlarms` | array | `[]` | 价格闹钟列表 |
+| `maxDisplayCount` | number | `5` | 状态栏最大显示股票数量 |
+| `showMiniName` | boolean | `false` | 状态栏是否显示简称，没有配置时截取名称前两位 |
+| `stockMiniNames` | object | `{}` | 股票自定义简称映射，如 `{"sh601318": "平安"}` |
+| `showChangeValue` | boolean | `false` | 状态栏是否显示涨跌值 |
+| `showLockCount` | boolean | `false` | 状态栏是否显示封单数量 |
+| `enableLockTip` | boolean | `false` | 是否开启封单异动通知 |
+| `enableLargeTip` | boolean | `false` | 是否开启大单异动通知 |
+| `enableColorful` | boolean | `false` | 股票面板中涨跌以红绿色显示（状态栏不受影响） |
+| `stockSortType` | string | `"custom"` | 排序方式：custom、changeAsc、changeDesc |
 
 ## 🛠️ 常见问题
 

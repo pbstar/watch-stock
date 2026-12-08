@@ -3,7 +3,7 @@ import { get, getGbk } from "../utils/http";
 import { buildTimeSlots } from "../utils/time";
 import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
-import type { MinutePoint, Stock, StockQuote } from "../types";
+import type { MinuteDay, MinutePoint, Stock, StockQuote } from "../types";
 
 // 按变量名中的代码匹配（v_s_ 前缀可省略），避免返回行序与请求不一致时错位
 function parseLines<T>(
@@ -99,33 +99,46 @@ export async function fetchFullQuotes(codes: string[]): Promise<StockQuote[]> {
   return parseLines(await getGbk(url), codes, parseFull);
 }
 
-// 分时数据（按完整时间槽填充，无数据点占位 null）
-export async function fetchMinute(code: string): Promise<MinutePoint[]> {
-  const url = `https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=${code}`;
+// 单行分时：`HHMM 价格 累计成交量(手) 累计成交额(元)`
+function parseMinuteRow(date: string, itemStr: string): MinutePoint | null {
+  const item = itemStr.split(" ");
+  if (item.length !== 4 || !item[0]) return null;
+  const time = `${date} ${item[0].slice(0, 2)}:${item[0].slice(2, 4)}`;
+  return {
+    time,
+    price: safeNumber(item[1]),
+    volume: safeNumber(item[2]),
+    amount: safeNumber(item[3]),
+  };
+}
+
+// 分时数据：一次返回今日与前 4 个交易日，每日都按完整交易时间槽填充（今日盘前为空时仍可展示上一交易日）
+export async function fetchMinute(code: string): Promise<MinuteDay[]> {
+  const url = `https://web.ifzq.gtimg.cn/appstock/app/day/query?code=${code}`;
   const res = JSON.parse(await get(url));
-  const stockData = res?.data?.[code];
-  const d: string | undefined = stockData?.data?.date;
-  if (!d) return [];
+  const rows: Array<{ date?: string; data?: string[] }> =
+    // 今日 + 前 4 个交易日，足够图表与同期额比使用
+    (res?.data?.[code]?.data ?? []).slice(0, 5);
 
-  const date = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-  const slots = buildTimeSlots(date);
-
-  const dataMap = new Map<string, MinutePoint>();
-  const list: string[] = stockData?.data?.data ?? [];
-  for (const itemStr of list) {
-    const item = itemStr.split(" ");
-    if (item.length !== 4 || !item[0]) continue;
-    const time = `${date} ${item[0].slice(0, 2)}:${item[0].slice(2, 4)}`;
-    // 每行 4 个字段：时间、价格、累计成交量（手）、累计成交额（元）
-    dataMap.set(time, {
-      time,
-      price: safeNumber(item[1]),
-      volume: safeNumber(item[2]),
-      amount: safeNumber(item[3]),
-    });
-  }
-
-  return slots.map(
-    (time) => dataMap.get(time) ?? { time, price: null, volume: null, amount: null },
-  );
+  return rows.flatMap((row) => {
+    const rawDate = row.date ?? "";
+    if (rawDate.length !== 8) return [];
+    const date = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+    const dataMap = new Map<string, MinutePoint>();
+    for (const itemStr of row.data ?? []) {
+      const point = parseMinuteRow(date, itemStr);
+      if (point) dataMap.set(point.time, point);
+    }
+    // 只保留正式交易时段并补齐未成交分钟，使横轴始终是完整的一天
+    const points = buildTimeSlots(date).map(
+      (time) =>
+        dataMap.get(time) ?? {
+          time,
+          price: null,
+          volume: null,
+          amount: null,
+        },
+    );
+    return [{ date, points }];
+  });
 }

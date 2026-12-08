@@ -1,4 +1,5 @@
 // 全局类型定义
+import type { MinutePoint } from "./shared/protocol";
 import type { StatusBarManager } from "./ui/statusBar";
 import type { StockViewProvider } from "./ui/stockView";
 
@@ -74,7 +75,13 @@ export interface MoneyFlowItem {
 }
 
 // 分时数据点定义在消息协议中，两端共用
-export type { MinutePoint } from "./shared/protocol";
+export type { MinutePoint };
+
+// 单日分时：按完整交易时间槽填充，供图表与同刻对比使用
+export interface MinuteDay {
+  date: string;
+  points: MinutePoint[];
+}
 
 export interface Alarm {
   id: string;

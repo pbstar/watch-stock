@@ -17,7 +17,7 @@ import * as sina from "../sources/sina";
 import * as tencent from "../sources/tencent";
 import type {
   GlobalPrevChange,
-  MinutePoint,
+  MinuteDay,
   MoneyFlowItem,
   RankItem,
   Stock,
@@ -145,12 +145,12 @@ export async function getMoneyFlowList(
   });
 }
 
-// 分时数据
+// 分时数据：今日 + 前 4 个交易日，供图表与同期额比共用
 export async function getStockMinute(
   code: string,
-): Promise<CacheResult<MinutePoint>> {
+): Promise<CacheResult<MinuteDay>> {
   const key = code.toLowerCase();
-  return cachedFetch<MinutePoint>({
+  return cachedFetch<MinuteDay>({
     key: `tencent:minute:${key}`,
     ttl: MINUTE_CACHE_TTL,
     load: () => tencent.fetchMinute(key),
