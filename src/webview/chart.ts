@@ -43,6 +43,17 @@ function avgOf(d: MinutePoint): number | null {
   return v > 0 ? v : null;
 }
 
+// 均价是否与价格同量纲：取最后一个有效均价与最新价对比，指数会相差数量级
+function avgComparable(data: MinutePoint[], prices: number[]): boolean {
+  let avg: number | null = null;
+  for (let i = data.length - 1; i >= 0; i--) {
+    avg = avgOf(data[i]);
+    if (avg != null) break;
+  }
+  const price = prices[prices.length - 1];
+  return avg != null && avg > price * 0.2 && avg < price * 5;
+}
+
 // 折线路径（遇 null 断开），价格与均价共用
 function linePath(
   ctx: ChartCtx,
@@ -102,13 +113,12 @@ function hoverText(
   return `${t} ${d.price.toFixed(ctx.dec)} ${signed(pct.toFixed(2), "%")}${avgText} 量${formatVolume(vols[i])} 额${formatMoney(amounts[i])}`;
 }
 
-// 渲染到容器；withAvg 控制均价虚线（指数均价与点位不同量纲，不画）；onHover 传 null 表示离开
+// 渲染到容器；均价与价格量纲一致时才画均价虚线；onHover 传 null 表示离开
 export function renderChart(
   el: HTMLElement,
   data: MinutePoint[],
   preClose: number,
   dec: number,
-  withAvg: boolean,
   onHover: (text: string | null) => void,
 ): void {
   // 宽度取自容器（style.css 中 .chart 的固定宽度）
@@ -125,6 +135,7 @@ export function renderChart(
   const ctx: ChartCtx = { data, preClose, dec, width };
   const vols = minuteDeltas(data, (d) => d.volume);
   const amounts = minuteDeltas(data, (d) => d.amount);
+  const withAvg = avgComparable(data, prices);
   const yOf = makeYOf(preClose, prices);
   const avgPath = withAvg ? linePath(ctx, data.map(avgOf), yOf) : "";
   const pcY = PRICE_H / 2;

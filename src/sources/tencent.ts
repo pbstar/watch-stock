@@ -81,7 +81,6 @@ function parseFull(fields: string[], code: string): StockQuote | null {
     turnoverRatio: safeNumber(fields[38]).toFixed(2),
     pe: safeNumber(fields[39]),
     totalMarket: safeNumber(fields[45]) * 100000000,
-    volumeRatio: safeNumber(fields[49]).toFixed(2),
     isETF,
     dateTime,
   };

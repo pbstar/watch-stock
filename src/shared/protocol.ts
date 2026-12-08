@@ -62,7 +62,6 @@ export interface DetailQuote {
   volume: number;
   amount: number;
   turnoverRatio: string;
-  volumeRatio: string;
   // 昨日同一时刻的累计成交额（元），无历史数据为 null
   prevSameAmount: number | null;
   // 同期额比：今日当前累计成交额 ÷ 前 4 日同一时刻累计成交额均值
