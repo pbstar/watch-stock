@@ -15,10 +15,15 @@ import {
   getStockQuoteList,
   getUsStockList,
 } from "../services/marketApi";
-import { formatStamp, getUsSession, isTradingTime } from "../utils/time";
+import {
+  formatDateKey,
+  formatStamp,
+  getUsSession,
+  isTradingTime,
+} from "../utils/time";
 import { quoteRow, toFlowRow, toGlobalRow, toRow } from "./viewRows";
 import type { ListKey, RankDir, ToView } from "../shared/protocol";
-import type { Stock } from "../types";
+import type { MinuteDay, Stock } from "../types";
 
 type FetchKey = Exclude<ListKey, "mine">;
 
@@ -122,16 +127,57 @@ export async function loadList(key: FetchKey): Promise<ListPayload> {
   return loadRank(key);
 }
 
+// 昨额与同期额比：都以今日最后一个有效分钟为“此时”，避免集合竞价与早盘分钟数过少造成失真
+function sameTimeStats(days: MinuteDay[]): {
+  prevSameAmount: number | null;
+  sameAmountRatio: string;
+} {
+  const today = days[0];
+  // 盘前首行仍是上一交易日，此时没有“今日同时刻”可比
+  if (!today || today.date !== formatDateKey(new Date())) {
+    return { prevSameAmount: null, sameAmountRatio: "-" };
+  }
+  const last = [...today.points]
+    .reverse()
+    .find((p) => (p.amount ?? 0) > 0);
+  const todayAmount = last?.amount;
+  if (!last || todayAmount == null) {
+    return { prevSameAmount: null, sameAmountRatio: "-" };
+  }
+
+  const clock = last.time.slice(11);
+  const amountAt = (day: MinuteDay): number | null =>
+    day.points.find((p) => p.time.slice(11) === clock)?.amount ?? null;
+
+  const prevSameAmount = days[1] ? amountAt(days[1]) : null;
+  const samples = days
+    .slice(1)
+    .map(amountAt)
+    .filter((v): v is number => v != null && v > 0);
+  const avg = samples.length
+    ? samples.reduce((sum, v) => sum + v, 0) / samples.length
+    : 0;
+  return {
+    prevSameAmount,
+    sameAmountRatio: avg > 0 ? (todayAmount / avg).toFixed(2) : "-",
+  };
+}
+
 // 展开行详情：完整行情与分时各自走接口缓存
 export async function loadDetail(code: string): Promise<ToView> {
   const [quotes, minute] = await Promise.all([
     getStockQuoteList([code]),
     getStockMinute(code),
   ]);
+  const quote = quotes.data[0] ?? null;
+  // 盘前今日尚无数据时，图表回退展示上一交易日
+  const chartDay =
+    minute.data.find((d) => d.points.some((p) => p.price != null)) ??
+    minute.data[0];
   return {
     type: "detail",
     code,
-    quote: quotes.data[0] ?? null,
-    minute: minute.data,
+    quote: quote ? { ...quote, ...sameTimeStats(minute.data) } : null,
+    minute: chartDay?.points ?? [],
   };
 }

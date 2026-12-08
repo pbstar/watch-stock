@@ -8,7 +8,7 @@ export interface DetailData {
   minute: MinutePoint[];
 }
 
-// compact 为精简模式（指数）：指数无换手、量比等个股指标，只保留行情与成交
+// compact 为精简模式（指数）：指数无换手、量比、市值等个股指标，保留行情、成交与同期成交对比
 function metricsHtml(q: DetailQuote, compact: boolean): string {
   const d = decOf(q.isETF);
   const items: [string, string][] = [
@@ -17,13 +17,17 @@ function metricsHtml(q: DetailQuote, compact: boolean): string {
     ["最低", fmtNum(q.low, d)],
     ["量", formatVolume(q.volume)],
     ["额", formatMoney(q.amount)],
+    ["昨额", formatMoney(q.prevSameAmount)],
   ];
   if (!compact) {
     items.push(
       ["换手", q.turnoverRatio ? `${fmtNum(q.turnoverRatio)}%` : "-"],
       ["量比", fmtNum(q.volumeRatio)],
-      ["市值", formatMoney(q.totalMarket)],
     );
+  }
+  items.push(["同期额比", q.sameAmountRatio]);
+  if (!compact) {
+    items.push(["市值", formatMoney(q.totalMarket)]);
   }
   return items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
 }
