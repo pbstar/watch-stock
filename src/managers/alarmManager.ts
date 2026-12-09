@@ -228,12 +228,12 @@ export async function checkAlarms(stockInfos: Stock[]): Promise<void> {
 
   for (const alarm of alarms) {
     const info = infoMap.get(alarm.stockCode);
-    if (!info) {
+    const price = Number(info?.current);
+    if (!info || !Number.isFinite(price) || price <= 0) {
       remaining.push(alarm);
       continue;
     }
 
-    const price = parseFloat(info.current);
     const hit =
       (alarm.condition === "above" && price >= alarm.targetPrice) ||
       (alarm.condition === "below" && price <= alarm.targetPrice);

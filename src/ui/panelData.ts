@@ -19,7 +19,7 @@ import {
   getUsStockList,
 } from "../services/marketApi";
 import {
-  formatDateKey,
+  cnDateKey,
   formatStamp,
   getUsSession,
   isTradingTime,
@@ -182,7 +182,7 @@ function sameTimeStats(days: MinuteDay[]): {
 } {
   const today = days[0];
   // 盘前首行仍是上一交易日，此时没有“今日同时刻”可比
-  if (!today || today.date !== formatDateKey(new Date())) {
+  if (!today || today.date !== cnDateKey(new Date())) {
     return { prevSameAmount: null, sameAmountRatio: "-" };
   }
   const last = [...today.points]

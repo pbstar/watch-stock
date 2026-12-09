@@ -48,6 +48,16 @@ function sanitizeStocks(codes: string[]): string[] {
   return [...new Set(valid.map((c) => c.toLowerCase()))];
 }
 
+// 已有工作区自选时继续写工作区；仅有默认值时沿用全局自选。
+async function writeStocks(stocks: string[]): Promise<void> {
+  const settings = raw();
+  const overridden = settings.inspect<string[]>("stocks")?.workspaceValue !== undefined;
+  const target = overridden
+    ? vscode.ConfigurationTarget.Workspace
+    : vscode.ConfigurationTarget.Global;
+  await settings.update("stocks", stocks, target);
+}
+
 // 统一配置访问入口
 export const config = {
   // 已校验过格式的股票代码列表
@@ -62,14 +72,12 @@ export const config = {
       valid.length !== stored.length || valid.some((c, i) => c !== stored[i]);
     if (!changed) return;
     try {
-      await raw().update("stocks", valid, vscode.ConfigurationTarget.Global);
+      await writeStocks(valid);
     } catch (e) {
       console.error("[watch-stock] 股票列表规范化回写失败:", e);
     }
   },
-  async saveStocks(stocks: string[]): Promise<void> {
-    await raw().update("stocks", stocks, vscode.ConfigurationTarget.Global);
-  },
+  saveStocks: writeStocks,
   getMaxDisplayCount: () => read("maxDisplayCount"),
   getShowMiniName: () => read("showMiniName"),
   getStockMiniNames: () => read("stockMiniNames"),

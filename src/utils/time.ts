@@ -22,9 +22,44 @@ const TIME_US_REGULAR_END = 960;
 const TIME_US_POSTMARKET_END = 1200;
 const TIME_US_OVERNIGHT_START = 1260;
 
-// 距午夜的分钟数
-function minuteOfDay(now: Date): number {
-  return now.getHours() * 60 + now.getMinutes();
+function sessionFormatter(timeZone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+}
+
+const CN_ZONE = "Asia/Shanghai";
+const CN_TIME = sessionFormatter(CN_ZONE);
+const US_TIME = sessionFormatter("America/New_York");
+const CN_DATE = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: CN_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function marketClock(now: Date, formatter: Intl.DateTimeFormat) {
+  const parts = formatter.formatToParts(now);
+  const field = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value;
+  return {
+    weekday: field("weekday"),
+    minutes: Number(field("hour")) * 60 + Number(field("minute")),
+  };
+}
+
+// 周末返回 -1，避免手动刷新在休市时误选集合竞价行情源。
+function cnTradingMinute(now: Date): number {
+  const { weekday, minutes } = marketClock(now, CN_TIME);
+  return weekday === "Sat" || weekday === "Sun" ? -1 : minutes;
+}
+
+export function cnDateKey(now: Date): string {
+  return CN_DATE.format(now);
 }
 
 function inRange(minutes: number, start: number, end: number): boolean {
@@ -33,9 +68,7 @@ function inRange(minutes: number, start: number, end: number): boolean {
 
 // 是否为A股交易时间（工作日 9:15-11:30 和 13:00-15:00）
 export function isTradingTime(now: Date): boolean {
-  const day = now.getDay();
-  if (day === 0 || day === 6) return false;
-  const minutes = minuteOfDay(now);
+  const minutes = cnTradingMinute(now);
   return (
     inRange(minutes, TIME_MORNING_AUCTION_START, TIME_MORNING_END) ||
     inRange(minutes, TIME_AFTERNOON_START, TIME_AFTERNOON_END)
@@ -44,7 +77,7 @@ export function isTradingTime(now: Date): boolean {
 
 // 稳定交易时间 9:32-11:29 13:01-14:55
 export function isStableTradeTime(now: Date): boolean {
-  const minutes = minuteOfDay(now);
+  const minutes = cnTradingMinute(now);
   return (
     inRange(minutes, TIME_MORNING_STABLE_START, TIME_MORNING_STABLE_END) ||
     inRange(minutes, TIME_AFTERNOON_STABLE_START, TIME_AFTERNOON_STABLE_END)
@@ -54,7 +87,7 @@ export function isStableTradeTime(now: Date): boolean {
 // 早盘集合竞价 9:15-9:25
 export function isMorningAuctionTime(now: Date): boolean {
   return inRange(
-    minuteOfDay(now),
+    cnTradingMinute(now),
     TIME_MORNING_AUCTION_START,
     TIME_MORNING_AUCTION_END,
   );
@@ -63,7 +96,7 @@ export function isMorningAuctionTime(now: Date): boolean {
 // 尾盘集合竞价 14:57-15:00
 export function isAfternoonAuctionTime(now: Date): boolean {
   return inRange(
-    minuteOfDay(now),
+    cnTradingMinute(now),
     TIME_AFTERNOON_AUCTION_START,
     TIME_AFTERNOON_END,
   );
@@ -92,7 +125,7 @@ export function formatStamp(
   return formatClock(new Date(fetchedAt ?? now));
 }
 
-// 本地日期标识（YYYY-MM-DD），用于跨交易日检测
+// 本地日期标识（YYYY-MM-DD）
 export function formatDateKey(now: Date): string {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
@@ -111,24 +144,10 @@ export function buildTimeSlots(date: string): string[] {
   return slots;
 }
 
-// 美东时间格式器：按纽约时区判断，自动处理夏令时
-const US_TIME_FORMAT = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
 // 美股当前时段：夜盘 21:00-次日 4:00，每日 20:00-21:00 维护休市；周五 20:00 收市，周六全天休市
 export function getUsSession(now: Date = new Date()): UsSession {
-  const parts = US_TIME_FORMAT.formatToParts(now);
-  const field = (type: string) =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  const weekday = field("weekday");
+  const { weekday, minutes } = marketClock(now, US_TIME);
   if (weekday === "Sat") return "closed";
-
-  const minutes = Number(field("hour")) * 60 + Number(field("minute"));
   if (weekday === "Sun") {
     return minutes >= TIME_US_OVERNIGHT_START ? "overnight" : "closed";
   }
