@@ -1,10 +1,9 @@
 // 股票管理：增/删/清/排序
 import * as vscode from "vscode";
 import { sendMsg } from "../utils/msg";
-import { isValidStockCode, isFundCode } from "../utils/stock";
-import { getStockList, searchStockCode } from "../services/marketApi";
+import { getStockList, searchStocks } from "../services/marketApi";
 import { config } from "../config";
-import type { Stock } from "../types";
+import type { CodeNameConfig, Stock } from "../types";
 
 // 快速选择项：附带原始下标、code 与行情，便于调用点定制文案与定位
 export interface StockOption extends vscode.QuickPickItem {
@@ -45,25 +44,27 @@ export async function addStock(): Promise<boolean> {
   if (!input) return false;
 
   const stockInput = input.trim();
-  let stockCode: string | null = null;
-
-  if (isValidStockCode(stockInput)) {
-    stockCode = stockInput;
-  } else if (isFundCode(stockInput)) {
-    stockCode = stockInput.startsWith("5")
-      ? `sh${stockInput}`
-      : `sz${stockInput}`;
-  } else {
-    stockCode = await searchStockCode(stockInput);
+  let candidates: CodeNameConfig[];
+  try {
+    candidates = await searchStocks(stockInput);
+  } catch {
+    sendMsg("股票搜索失败，请检查网络后重试", { type: "error" });
+    return false;
   }
-
-  if (!stockCode) {
-    sendMsg(`股票获取失败："${stockInput}"，请稍后重试`, { type: "error" });
+  if (!candidates.length) {
+    sendMsg(`没有找到与“${stockInput}”匹配的股票`, { type: "warning" });
     return false;
   }
 
-  // 统一转为小写，后续比较和存储均使用标准化代码
-  stockCode = stockCode.toLowerCase();
+  let stockCode = candidates[0].code;
+  if (candidates.length > 1) {
+    const selected = await vscode.window.showQuickPick(
+      candidates.map(({ code, name }) => ({ code, label: name, description: code })),
+      { placeHolder: "选择要添加的股票", matchOnDescription: true },
+    );
+    if (!selected) return false;
+    stockCode = selected.code;
+  }
 
   const stocks = config.getStocks();
   if (stocks.includes(stockCode)) {

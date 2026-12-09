@@ -1,9 +1,9 @@
 // 新浪数据源：批量行情、涨跌榜、资金榜、股票搜索（只负责取数与解析，不含缓存）
 import { get, getGbk } from "../utils/http";
 import { getUsSession } from "../utils/time";
-import { isFund, safeNumber } from "../utils/stock";
+import { isFund, isValidStockCode, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
-import type { MoneyFlowItem, RankItem, Stock } from "../types";
+import type { CodeNameConfig, MoneyFlowItem, RankItem, Stock } from "../types";
 
 // 解析单条行情（含五档封单），无效行返回 null
 function parseQuote(code: string, data: string): Stock | null {
@@ -159,17 +159,17 @@ export async function fetchMoneyFlow(
   return rows;
 }
 
-// 名称 -> 标准代码（新浪建议接口），无匹配返回 null
-export async function searchCode(keyword: string): Promise<string | null> {
+// 新浪搜索候选：保留接口顺序，同一代码只展示一次。
+export async function searchStocks(keyword: string): Promise<CodeNameConfig[]> {
   const url = `https://suggest3.sinajs.cn/suggest/type=11,12,13,14,15,21,22,23,24,25,31,32,33,34,35&key=${encodeURIComponent(keyword)}`;
   const data = await getGbk(url);
   const match = data.match(/var suggestvalue="([^"]+)"/);
-  if (!match?.[1]) return null;
-
-  const items = match[1].split(";").filter((i) => i.trim());
-  for (const item of items) {
-    const [, , , fullCode] = item.split(",");
-    if (fullCode?.match(/^(sh|sz|bj)\d{6}$/)) return fullCode;
+  const candidates = new Map<string, CodeNameConfig>();
+  for (const item of (match?.[1] ?? "").split(";")) {
+    const [alias, , , symbol, displayName] = item.split(",");
+    const code = symbol?.trim().toLowerCase();
+    if (!code || !isValidStockCode(code) || candidates.has(code)) continue;
+    candidates.set(code, { code, name: displayName?.trim() || alias.trim() || code });
   }
-  return null;
+  return [...candidates.values()];
 }

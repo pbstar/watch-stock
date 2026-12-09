@@ -180,15 +180,7 @@ export async function getStockMinute(
   });
 }
 
-// 名称 -> 标准代码
-export async function searchStockCode(
-  keyword: string,
-): Promise<string | null> {
-  const trimmed = keyword?.trim();
-  if (!trimmed) return null;
-
-  return sina.searchCode(trimmed);
-}
+export { searchStocks } from "../sources/sina";
 
 // 清空全部接口缓存（手动刷新、跨交易日、扩展释放），下一次读取重新取数
 export function clearMarketCache(): void {
