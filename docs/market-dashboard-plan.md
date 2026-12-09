@@ -14,7 +14,7 @@
 3. 原「指数」标签：
    - 移除上深创科北五个指数（迁到「大盘」）
    - 更名为更贴切的名称，建议 **「全球」**
-   - 在原有原油/黄金/白银/恐慌指数基础上，补充全球股指、汇率、更多商品与美股期货
+   - 在原有原油/黄金/白银/恐慌指数基础上，补充全球股指与更多商品
 
 ## 2. 现状梳理
 
@@ -24,7 +24,6 @@
   - 五个 A 股指数走 `getStockList(INDEX_CODES)`
   - 全球商品走 `getGlobalList()`，昨日涨跌走 `getGlobalPrevChanges()`
 - 各列表自带取数时刻，切标签时只刷新当前列表；排行/资金榜按缓存 TTL 控制刷新周期。
-- 面板状态会持久化标签，旧版本持久化的 `"index"` 需要兼容映射。
 
 ## 3. 新标签结构
 
@@ -33,7 +32,7 @@
 | 1 | 自选 | 不变 |
 | 2 | 大盘（新） | 五大指数 + 涨跌分布 + 市场概览 |
 | 3 | 板块 | 不变 |
-| 4 | 全球（原「指数」） | 全球股指、汇率、商品、美股期货 |
+| 4 | 全球（原「指数」） | 全球股指、商品 |
 | 5 | 排行 | 不变 |
 
 标签栏示意：
@@ -79,7 +78,7 @@
 | ≤ -7% | `≤-7%` |
 
 - 剔除现价 ≤ 0 的无效行；停牌或未成交按「平」计入。
-- 若希望更细，可再拆出 5~7、1~3 等档位，但面板宽度会明显变长，建议先用 7 档。
+- 按 7 档实现；若后续需要更细，可再拆出 5~7、1~3 等档位。
 
 ### 4.3 数据来源（已实测）
 
@@ -139,28 +138,42 @@ https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php
 
 ## 5. 全球标签设计
 
-### 5.1 名称建议
+### 5.1 名称
 
-推荐 **「全球」**：覆盖海外股指、汇率、商品、美股期货，语义比「指数」宽，也比「外盘」易懂。
+标签名确定为 **「全球」**。
 
-备选：`外盘`（更偏交易术语）、`国际`。
+### 5.2 页面布局
 
-### 5.2 内容清单
+两列分组，各 7 项：
 
-按「股指 → 汇率 → 商品 → 美股期货」顺序平铺：
+```
+全球股指                              商品
+道琼斯      46247.29  +0.65%          布伦特原油   90.46  -0.32%  昨 +1.34%
+纳斯达克    22484.07  +0.44%          纽约原油     81.98  -0.37%  昨 +1.29%
+恒生指数    22552.78  +0.90%          纽约黄金   3783.20  -0.37%  昨 -0.58%
+日经 225    44946.64  -0.90%          纽约白银     45.12  -0.52%  昨 -0.52%
+伦敦富时     9284.83  +0.77%          美铜        562.01  +1.33%  昨 —
+台湾加权    38370.61  -1.56%          美国天然气    3.58  +3.02%  昨 —
+首尔综合     5268.09  -1.13%          恐慌指数     21.60  +3.35%  昨 -4.30%
+```
+
+- 每项只显示名称、现价、涨跌幅；商品行尾带「昨 x%」，股指留空。
+- 不显示代码列与涨跌额列，也不提供点击展开。
+- 面板过窄时退化为上下两组单列，每项字段不变。
+
+### 5.3 内容清单
+
+左列全球股指、右列商品：
 
 | 分组 | 名称 | 新浪代码 | 小数位 |
 | --- | --- | --- | --- |
 | 股指 | 道琼斯 | `int_dji` | 2 |
 | 股指 | 纳斯达克 | `int_nasdaq` | 2 |
-| 股指 | 标普 500 | `int_sp500` | 2 |
 | 股指 | 恒生指数 | `int_hangseng` | 2 |
 | 股指 | 日经 225 | `int_nikkei` | 2 |
 | 股指 | 伦敦富时 | `int_ftse` | 2 |
-| 汇率 | 在岸人民币 | `fx_susdcny` | 4 |
-| 汇率 | 欧元 / 美元 | `fx_seurusd` | 4 |
-| 汇率 | 美元 / 日元 | `fx_susdjpy` | 3 |
-| 汇率 | 英镑 / 美元 | `fx_sgbpusd` | 4 |
+| 股指 | 台湾加权 | `znb_TWJQ` | 2 |
+| 股指 | 首尔综合 | `znb_KOSPI` | 2 |
 | 商品 | 布伦特原油 | `hf_OIL` | 2 |
 | 商品 | 纽约原油 | `hf_CL` | 2 |
 | 商品 | 纽约黄金 | `hf_GC` | 2 |
@@ -168,21 +181,18 @@ https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php
 | 商品 | 美铜 | `hf_HG` | 2 |
 | 商品 | 美国天然气 | `hf_NG` | 2 |
 | 商品 | 恐慌指数 | `hf_VX` | 2 |
-| 美股期货 | 标普 500 期货 | `hf_ES` | 2 |
-| 美股期货 | 纳斯达克期货 | `hf_NQ` | 2 |
-| 美股期货 | 道琼斯期货 | `hf_YM` | 2 |
 
 说明：
 
-- 以上代码均已实测可用；`int_dax`、`int_cac`、`int_ks11`、`fx_sdxy` 等返回空，不纳入。
-- 全球股指与汇率没有现成的「昨日涨跌」字段，行尾留空；商品/期货继续沿用现有日线接口显示「昨 x%」。
-- 共 20 行，若嫌长可先去掉「伦敦富时」和三个美股期货，保留 16 行。
+- 以上代码均已实测可用；`int_dax`、`int_cac`、`int_ks11` 等返回空，台韩改用 `znb_` 前缀。
+- 全球股指没有现成的「昨日涨跌」字段，行尾留空；商品继续沿用现有日线接口显示「昨 x%」。
+- 共 14 行，若嫌长可先去掉「伦敦富时」，保留 13 行。
 
-### 5.3 解析格式
+### 5.4 解析格式
 
 - 全球股指 `int_`：`名称, 现价, 涨跌额, 涨跌幅`
-- 汇率 `fx_`：`[1] 现价, [9] 名称, [10] 涨跌幅(%), [11] 涨跌额, [17] 日期`
-- 商品/期货 `hf_`：沿用现有 `[0] 现价、[6] 时间、[7] 昨收、[12] 日期、[13] 名称`
+- 台韩等 `znb_`：`[0] 名称、[1] 现价、[2] 涨跌额、[3] 涨跌幅`
+- 商品 `hf_`：沿用现有 `[0] 现价、[6] 时间、[7] 昨收、[12] 日期、[13] 名称`
 
 三类代码可在同一次 `hq.sinajs.cn/list=...` 请求中批量取回，按前缀分派解析。
 
@@ -194,10 +204,9 @@ https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php
   - `Tab`：`"index"` → `"global"`，新增 `"market"`
   - `ListKey`：同上
   - `ToView`：`type: "index"` → `type: "global"`；新增 `type: "market"`
-  - 新增 `MarketBreadth` / `BreadthBucket` 类型
+  - 新增 `GlobalRowItem` / `MarketBreadth` / `BreadthBucket` 类型
 - [viewState.ts](../src/webview/viewState.ts)
   - `PanelData.index` → `global`，新增 `market`
-  - `createViewState` 对旧持久化的 `"index"` 映射为 `"global"`，非法值回退 `"mine"`
 
 建议的消息结构：
 
@@ -219,9 +228,16 @@ interface MarketTurnover {
   prevAmount: string; // 昨日，如 1.59万亿
 }
 
+interface GlobalRowItem {
+  name: string;
+  current: string;
+  changePercent: string;
+  prev: string; // 「昨 x%」，股指为空
+}
+
 type ToView =
   | { type: "market"; items: RowItem[]; breadth: MarketBreadth; turnover: MarketTurnover; time: string }
-  | { type: "global"; items: RowItem[]; time: string }
+  | { type: "global"; indices: GlobalRowItem[]; commodities: GlobalRowItem[]; time: string }
   | ...;
 ```
 
@@ -232,7 +248,7 @@ type ToView =
   - 分桶、中位数都在此完成
 - 新增 `src/sources/sinaGlobal.ts`（建议）
   - 把现有 `fetchGlobalQuotes` / `fetchGlobalPrevChanges` / `hf_` 解析从 [sina.ts](../src/sources/sina.ts:183) 迁出
-  - 扩展 `int_`、`fx_` 解析与小数位配置
+  - 扩展 `int_`、`znb_` 解析与小数位配置
   - 迁移理由：`sina.ts` 已 275 行，继续叠加会超过 300 行；拆分后 A 股与全球两条线边界更清晰
 - [tencent.ts](../src/sources/tencent.ts)
   - 新增 `fetchPrevIndexAmounts(codes)`：每只指数一个请求，取今日之前最后一根已完成日线的成交额（第 9 位，万元）
@@ -258,15 +274,21 @@ type ToView =
     - 指数区按单行五列自定义渲染（名称 / 现价 / 涨跌幅 / `▸` `▾`），不复用纵向 `renderList`
     - 点击项复用现有 `state.open` 做手风琴切换，详情块 `DetailBlock` 挂在五个指数整行之后
     - 分布区渲染两行计数网格
+- 新增 `src/webview/global.ts`
+  - `renderGlobal(el, data)`：左右两列分组渲染（全球股指 / 商品），每列 7 项
+  - 每项只输出名称、现价、涨跌幅，商品补「昨 x%」；不复用纵向 `renderList`
+- [viewRows.ts](../src/ui/viewRows.ts)
+  - `toGlobalRow` 改为返回 `GlobalRowItem`，去掉 code / changeValue / expandable
 - [render.ts](../src/webview/render.ts)
   - `currentTime` 增加 `market` / `global`
-  - `render` 分发到 `renderMarket`
+  - `render` 分发到 `renderMarket` / `renderGlobal`
 - [main.ts](../src/webview/main.ts)
   - 消息处理增加 `market`，`index` 改为 `global`
-  - 内容区点击命中 `.market-item` 时，走与 `.row` 相同的展开切换逻辑
+  - 内容区点击命中 `.market-item` 时，走与 `.row` 相同的展开切换逻辑；全球行不可展开，不参与点击
 - [style.css](../src/webview/style.css)
-  - 新增 `.market-indices` / `.market-item` / `.breadth-*` 样式
+  - 新增 `.market-indices` / `.market-item` / `.breadth-*` / `.global-*` 样式
   - 五个指数用五列 grid 单行排列，名称过长省略；展开图标贴右
+  - 全球页两列 grid，每列 7 行，窄面板退化为上下两组单列
   - 涨跌分布标题一行，七个分桶在下一行横向排列，每格为「档位 + 数量」，数量右对齐；窄面板横向滚动
 
 ### 6.4 刷新编排
@@ -287,7 +309,6 @@ type ToView =
 
 ## 7. 兼容与边界
 
-- **旧标签持久化**：旧版本存下的 `"index"` 映射到 `"global"`，避免面板重建后空白。
 - **集合竞价**：9:15~9:25 全市场快照大多为平盘，分布会集中在「平」，属正常现象；指数行情继续走腾讯简版兜底。
 - **收盘后**：A 股主循环停止，大盘保持收盘数据；手动刷新仍可重取。
 - **接口失败**：分布失败保留上一次成功结果；指数/全球行情沿用现有空结果处理。
@@ -305,13 +326,6 @@ type ToView =
    - `market` 消息在扩展端/webview 两端字段是否一致
    - 分桶边界（3%、7%、0）是否与标签一致
    - 展开详情是否落在五个指数整行下方，切换指数时是否只保留一个详情区
+   - 全球页是否只显示名称、现价、涨跌幅，商品带「昨」，不出现代码与涨跌额
 3. 如需实际运行，再单独征得同意后启动 F5 调试。
 
-## 9. 待确认
-
-1. **「指数」新名称**：推荐「全球」；是否接受？
-2. **全球清单**：20 行是否偏长？是否保留三个美股期货？
-3. **分桶粒度**：当前 7 档是否够用，还是要再拆细？
-4. **分布刷新频率**：60 秒（推荐）/ 120 秒 / 仅打开时取一次，选哪个？
-
-确认以上几点后，再按第 6 节清单实施。
