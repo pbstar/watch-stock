@@ -81,7 +81,7 @@ export function createViewState(tab: Tab): ViewState {
       mine: emptyList(),
       market: {
         ...emptyList<RowItem>(),
-        breadth: { total: 0, median: "-", buckets: [] },
+        breadth: { total: 0, mean: "-", median: "-", buckets: [] },
       },
       sector: { ...emptyList<SectorItem>(), usSession: "closed", cnSession: "closed" },
       global: { indices: [], commodities: [], time: "" },

@@ -51,21 +51,24 @@ export async function fetchMarketBreadth(): Promise<MarketBreadth> {
     "/Market_Center.getHQNodeDataSimple" +
     "?page=1&num=6000&sort=symbol&asc=1&node=hs_a&symbol=";
   const list: SnapshotRow[] = JSON.parse(await get(url));
-  if (!Array.isArray(list)) return { total: 0, median: "-", buckets: [] };
+  if (!Array.isArray(list)) return { total: 0, mean: "-", median: "-", buckets: [] };
 
   const values: number[] = [];
+  let sum = 0;
   const counts = BUCKETS.map(() => 0);
   for (const row of list) {
     if (!row?.symbol || !row.name) continue;
     const pct =
       safeNumber(row.trade) > 0 ? safeNumber(row.changepercent) : 0;
     values.push(pct);
+    sum += pct;
     counts[bucketIndex(pct)] += 1;
   }
 
   const med = median(values);
   return {
     total: values.length,
+    mean: values.length ? signed((sum / values.length).toFixed(2), "%") : "-",
     median: med === null ? "-" : signed(med.toFixed(2), "%"),
     buckets: BUCKETS.map((b, i) => ({ ...b, count: counts[i] })),
   };

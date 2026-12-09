@@ -1,6 +1,7 @@
-// 大盘：五个指数单行 + 手风琴详情 + 涨跌分布
+// 大盘与全球行情共用紧凑分组布局。
 import type { MarketBreadth, RowItem } from "../shared/protocol";
 import { dirClass, esc, signed } from "../shared/format";
+import { EMPTY_HTML, numCell } from "./cells";
 import type { OpenRow } from "./list";
 import type { MarketData } from "./viewState";
 
@@ -11,26 +12,33 @@ function itemHtml(item: RowItem, openCode: string | null): string {
   const cls = dirClass(item.changePercent);
   const marker = item.code === openCode ? "▾" : "▸";
   return `<div class="market-item" data-code="${esc(item.code)}">
+    <span class="dim">${marker}</span>
     <span class="name">${esc(item.name)}</span>
-    <span class="num ${cls}">${esc(item.current)}</span>
-    <span class="num ${cls}">${esc(signed(item.changePercent, "%"))}</span>
-    <span class="marker">${marker}</span>
+    ${numCell(item.current, cls)}
+    ${numCell(signed(item.changePercent, "%"), cls)}
   </div>`;
 }
 
-// 标题行带中位涨幅，七个分档在下一行紧凑排列，不画长条
-function breadthHtml(breadth: MarketBreadth): string {
-  if (!breadth.buckets.length) return "";
-  const medianCls = dirClass(parseFloat(breadth.median));
-  const cells = breadth.buckets
-    .map(
-      (b) =>
-        `<span class="breadth-item"><span class="dim">${esc(b.label)}</span><b class="${DIR_CLASS[b.dir]}">${b.count}</b></span>`,
-    )
-    .join("");
-  return `<div class="breadth">
-    <div class="breadth-head"><span>涨跌分布</span><span>中位涨幅 <b class="${medianCls}">${esc(breadth.median)}</b></span></div>
-    <div class="breadth-items">${cells}</div>
+function statRow(label: string, value: string, cls = ""): string {
+  return `<div class="market-stat"><span>${esc(label)}</span>${numCell(value, cls)}</div>`;
+}
+
+function breadthHtml({ buckets, mean, median, total }: MarketBreadth): string {
+  if (!total || !buckets.length) return "";
+  const counts = { up: 0, flat: 0, dn: 0 };
+  for (const bucket of buckets) counts[bucket.dir] += bucket.count;
+  return `<div class="global-group">
+    <div class="global-title">个股概况</div>
+    ${statRow("上涨家数", String(counts.up), "up")}
+    ${statRow("平盘家数", String(counts.flat))}
+    ${statRow("下跌家数", String(counts.dn), "dn")}
+    ${statRow("上涨占比", (counts.up / total * 100).toFixed(1) + "%")}
+    ${statRow("平均涨幅", mean, dirClass(parseFloat(mean)))}
+    ${statRow("中位涨幅", median, dirClass(parseFloat(median)))}
+  </div>
+  <div class="global-group">
+    <div class="global-title">涨跌分布（只）</div>
+    ${buckets.map((b) => statRow(b.label, String(b.count), DIR_CLASS[b.dir])).join("")}
   </div>`;
 }
 
@@ -43,11 +51,18 @@ export function renderMarket(
   const indices = data.items
     .map((item) => itemHtml(item, openCode))
     .join("");
-  el.innerHTML = `<div class="market-indices">${indices}</div>
-    ${breadthHtml(data.breadth)}`;
-  // 详情区固定落位在五个指数整行之后；对应指数已不在列表时收起
+  const breadth = breadthHtml(data.breadth);
+  el.innerHTML = indices || breadth
+    ? `<div class="global-grid">
+        <div class="global-group">
+          <div class="global-title">主要指数</div>
+          ${indices || EMPTY_HTML}
+        </div>
+        ${breadth}
+      </div>`
+    : EMPTY_HTML;
   const anchor = data.items.some((item) => item.code === openCode)
-    ? el.querySelector<HTMLElement>(".market-indices")
+    ? el.querySelector<HTMLElement>(".global-grid")
     : null;
   open?.block.attachAfter(anchor);
 }

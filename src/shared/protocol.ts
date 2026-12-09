@@ -52,9 +52,10 @@ export interface BreadthBucket {
   dir: "up" | "dn" | "flat";
 }
 
-// 全市场涨跌分布：median 已带符号与百分号
+// 全市场涨跌分布：mean 与 median 已带符号与百分号
 export interface MarketBreadth {
   total: number;
+  mean: string;
   median: string;
   buckets: BreadthBucket[];
 }

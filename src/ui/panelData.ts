@@ -47,7 +47,7 @@ export interface ListPayload {
 // 分布取数失败时沿用上一次成功结果，避免面板闪回空态
 let lastBreadth: { data: MarketBreadth; fetchedAt: number | null } | null =
   null;
-const EMPTY_BREADTH: MarketBreadth = { total: 0, median: "-", buckets: [] };
+const EMPTY_BREADTH: MarketBreadth = { total: 0, mean: "-", median: "-", buckets: [] };
 
 // 大盘：五大指数 + 涨跌分布；分布失败时沿用上一次成功结果
 async function loadMarket(): Promise<ListPayload> {

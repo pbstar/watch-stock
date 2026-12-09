@@ -13,8 +13,6 @@
   --row-gap: 12px;
   /* 独立分组之间的列间距：板块、全球与大盘统一使用 */
   --group-gap: 60px;
-  /* 大盘单个指数的宽度：名称 + 现价 + 涨跌幅 + 展开标记 + 三处行内间距 */
-  --market-item-w: calc(4ch + 8ch + 7ch + 1ch + var(--row-gap) * 3);
 }
 
 /* 彩色模式跟随终端 ANSI 配色 */
@@ -256,61 +254,21 @@ body.sector .sector-head {
   display: none;
 }
 
-/* 大盘：指数按板块同样的网格换行排布，详情区落在整组之后 */
-.market-indices {
+/* 指数沿用自选的行首展开标记，统计项与行情数值同样右对齐。 */
+.market-item,
+.market-stat {
   display: grid;
-  grid-template-columns: repeat(auto-fill, var(--market-item-w));
-  gap: 0 var(--group-gap);
-}
-
-.market-item {
-  display: grid;
-  grid-template-columns: 4ch 8ch 7ch 1ch;
   gap: 0 var(--row-gap);
-  align-items: center;
-  cursor: pointer;
-}
-
-.market-item .marker {
-  color: var(--dim);
-}
-
-/* 详情区在指数整行下方时不再按名称列缩进 */
-.market-indices + .detail {
-  padding-left: 0;
-}
-
-/* 涨跌分布：标题行带中位涨幅，分档紧凑排在下一行，窄面板横向滚动 */
-.breadth {
-  margin-top: 4px;
-}
-
-.breadth-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--group-gap);
-  color: var(--dim);
-}
-
-.breadth-head b {
-  font-weight: normal;
-}
-
-.breadth-items {
-  display: flex;
-  gap: 0 calc(var(--row-gap) * 2);
-  overflow-x: auto;
   white-space: nowrap;
 }
 
-.breadth-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+.market-item {
+  grid-template-columns: var(--marker-w) 4ch 8ch 7ch;
+  cursor: pointer;
 }
 
-.breadth-item b {
-  font-weight: normal;
+.market-stat {
+  grid-template-columns: 9ch 7ch;
 }
 
 /* 全球：股指与商品两组并排，窄面板自动换行成上下两组 */
