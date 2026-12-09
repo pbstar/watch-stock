@@ -1,5 +1,6 @@
 // 股票管理：增/删/清/排序
 import * as vscode from "vscode";
+import { isValidStockCode } from "../utils/stock";
 import { sendMsg } from "../utils/msg";
 import { getStockList, searchStocks } from "../services/marketApi";
 import { config } from "../config";
@@ -28,6 +29,33 @@ export async function buildStockOptions(
   });
 }
 
+async function resolveStockCode(stockInput: string): Promise<string | null> {
+  if (isValidStockCode(stockInput)) return stockInput.toLowerCase();
+  if (/^[51]\d{5}$/.test(stockInput)) {
+    const market = stockInput.startsWith("5") ? "sh" : "sz";
+    return market + stockInput;
+  }
+
+  let candidates: CodeNameConfig[];
+  try {
+    candidates = await searchStocks(stockInput);
+  } catch {
+    sendMsg("股票搜索失败，请检查网络后重试", { type: "error" });
+    return null;
+  }
+  if (!candidates.length) {
+    sendMsg(`没有找到与“${stockInput}”匹配的股票`, { type: "warning" });
+    return null;
+  }
+
+  if (candidates.length === 1) return candidates[0].code;
+  const selected = await vscode.window.showQuickPick(
+    candidates.map(({ code, name }) => ({ code, label: name, description: code })),
+    { placeHolder: "选择要添加的股票", matchOnDescription: true },
+  );
+  return selected?.code ?? null;
+}
+
 // 添加股票，成功返回 true
 export async function addStock(): Promise<boolean> {
   const input = await vscode.window.showInputBox({
@@ -43,28 +71,8 @@ export async function addStock(): Promise<boolean> {
 
   if (!input) return false;
 
-  const stockInput = input.trim();
-  let candidates: CodeNameConfig[];
-  try {
-    candidates = await searchStocks(stockInput);
-  } catch {
-    sendMsg("股票搜索失败，请检查网络后重试", { type: "error" });
-    return false;
-  }
-  if (!candidates.length) {
-    sendMsg(`没有找到与“${stockInput}”匹配的股票`, { type: "warning" });
-    return false;
-  }
-
-  let stockCode = candidates[0].code;
-  if (candidates.length > 1) {
-    const selected = await vscode.window.showQuickPick(
-      candidates.map(({ code, name }) => ({ code, label: name, description: code })),
-      { placeHolder: "选择要添加的股票", matchOnDescription: true },
-    );
-    if (!selected) return false;
-    stockCode = selected.code;
-  }
+  const stockCode = await resolveStockCode(input.trim());
+  if (!stockCode) return false;
 
   const stocks = config.getStocks();
   if (stocks.includes(stockCode)) {
