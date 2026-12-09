@@ -2,7 +2,7 @@
 import { formatAmount, formatMoney, signed } from "../shared/format";
 import { isLockState } from "../utils/stock";
 import type { MoneyFlowItem, Stock } from "../types";
-import type { FlowRowItem, RowItem } from "../shared/protocol";
+import type { FlowRowItem, GlobalRowItem, RowItem } from "../shared/protocol";
 
 // 逐字段取值而非展开源对象：Stock 还带五档、成交额等面板用不到的字段
 export function quoteRow(base: Omit<RowItem, "tail">, tail = ""): RowItem {
@@ -16,20 +16,30 @@ export function quoteRow(base: Omit<RowItem, "tail">, tail = ""): RowItem {
   };
 }
 
-// 自选/指数行情行：面板空间充足，始终显示全称，封单仅涨跌停时显示
-export function toRow(stock: Stock): RowItem {
+// 自选/大盘行情行：名称可被大盘短名覆盖，封单仅涨跌停时显示
+export function toRow(stock: Stock, name = stock.name): RowItem {
   const locked = isLockState(stock.priceType) && (stock.lockAmount ?? 0) > 0;
   return quoteRow(
-    stock,
+    { ...stock, name },
     locked ? `封 ${formatAmount(stock.lockAmount ?? 0)}` : "",
   );
 }
 
-// 全球行情行：没有详细指标与分时，不提供点击展开；行尾展示昨日涨跌
-export function toGlobalRow(stock: Stock, prevChange?: number): RowItem {
-  const tail =
-    prevChange === undefined ? "" : `昨 ${signed(prevChange.toFixed(2), "%")}`;
-  return { ...quoteRow(stock, tail), expandable: false };
+// 全球行情行：缺少行情时保留占位，名称以配置为准；只有商品展示昨日涨跌
+export function toGlobalRow(
+  name: string,
+  stock: Stock | undefined,
+  prevChange?: number,
+): GlobalRowItem {
+  return {
+    name,
+    current: stock?.current ?? "-",
+    changePercent: stock?.changePercent ?? "",
+    prev:
+      prevChange === undefined
+        ? ""
+        : `昨 ${signed(prevChange.toFixed(2), "%")}`,
+  };
 }
 
 // 资金榜行：净额按进出方向着色，末列补占成交额比，弥补榜单看不出强弱

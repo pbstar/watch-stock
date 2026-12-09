@@ -1,13 +1,13 @@
 // 行情常量：大盘指数、行业板块与全球经济数据代码
 import type { CodeNameConfig } from "./types";
 
-// 大盘指数代码
-export const INDEX_CODES: string[] = [
-  "sh000001",
-  "sz399001",
-  "sz399006",
-  "sh000688",
-  "bj899050",
+// 大盘五个指数：名称用于面板短名
+export const MARKET_INDICES: CodeNameConfig[] = [
+  { code: "sh000001", name: "上证" },
+  { code: "sz399001", name: "深证" },
+  { code: "sz399006", name: "创业" },
+  { code: "sh000680", name: "科创" },
+  { code: "bj899050", name: "北证" },
 ];
 
 // 板块对照：A 股用行业 ETF 代理，美股取 4~6 只代表公司按市值加权，按 A 股涨跌幅降序展示
@@ -150,12 +150,24 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
   },
 ];
 
-// 全球经济数据（新浪外盘期货），顺序即面板展示顺序
-export const GLOBAL_ITEMS: CodeNameConfig[] = [
-  { code: "hf_OIL", name: "布伦特原油" },
+// 全球行情：股指与商品各占一列，顺序即面板展示顺序
+export const GLOBAL_INDICES: CodeNameConfig[] = [
+  { code: "int_dji", name: "道琼斯" },
+  { code: "int_nasdaq", name: "纳斯达克" },
+  { code: "int_hangseng", name: "恒生指数" },
+  { code: "int_nikkei", name: "日经 225" },
+  { code: "int_ftse", name: "伦敦富时" },
+  { code: "znb_TWJQ", name: "台湾加权" },
+  { code: "znb_KOSPI", name: "首尔综合" },
+];
+
+export const GLOBAL_COMMODITIES: CodeNameConfig[] = [
+  { code: "hf_OIL", name: "布伦原油" },
   { code: "hf_CL", name: "纽约原油" },
   { code: "hf_GC", name: "纽约黄金" },
   { code: "hf_SI", name: "纽约白银" },
+  { code: "hf_HG", name: "美铜" },
+  { code: "hf_NG", name: "美天然气" },
   { code: "hf_VX", name: "恐慌指数" },
 ];
 
@@ -174,3 +186,6 @@ export const RANK_CACHE_TTL = 30000;
 
 // 资金流是日内累计数据，变化最慢
 export const FLOW_CACHE_TTL = 60000;
+
+// 全市场涨跌分布：一次快照约 1.5MB，只在「大盘」可见时取，60 秒一次
+export const BREADTH_CACHE_TTL = 60000;

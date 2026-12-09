@@ -2,6 +2,8 @@
 import type {
   CnSession,
   FlowRowItem,
+  GlobalRowItem,
+  MarketBreadth,
   RankDir,
   RowItem,
   SectorItem,
@@ -27,10 +29,23 @@ export interface SectorData extends ListData<SectorItem> {
   cnSession: CnSession;
 }
 
+// 大盘列表额外携带涨跌分布，与指数行情同一份刷新
+export interface MarketData extends ListData<RowItem> {
+  breadth: MarketBreadth;
+}
+
+// 全球行情分两列展示，股指与商品各自成组
+export interface GlobalData {
+  indices: GlobalRowItem[];
+  commodities: GlobalRowItem[];
+  time: string;
+}
+
 export interface PanelData {
   mine: ListData<RowItem>;
-  index: ListData<RowItem>;
+  market: MarketData;
   sector: SectorData;
+  global: GlobalData;
   rank: {
     up: ListData<RowItem>;
     down: ListData<RowItem>;
@@ -64,8 +79,12 @@ export function createViewState(tab: Tab): ViewState {
     sectorSort: "custom",
     data: {
       mine: emptyList(),
-      index: emptyList(),
+      market: {
+        ...emptyList<RowItem>(),
+        breadth: { total: 0, median: "-", buckets: [] },
+      },
       sector: { ...emptyList<SectorItem>(), usSession: "closed", cnSession: "closed" },
+      global: { indices: [], commodities: [], time: "" },
       rank: {
         up: emptyList(),
         down: emptyList(),

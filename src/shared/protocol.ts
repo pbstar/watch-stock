@@ -1,6 +1,6 @@
 // 扩展 ⇄ webview 消息协议，两端共用；保持环境无关，不依赖 vscode / DOM / node 类型
 
-export type Tab = "mine" | "index" | "sector" | "rank";
+export type Tab = "mine" | "market" | "sector" | "global" | "rank";
 
 // 排行方向：涨幅榜 / 跌幅榜 / 资金流入榜 / 资金流出榜
 export type RankDir = "up" | "down" | "inflow" | "outflow";
@@ -11,8 +11,8 @@ export type UsSession = "pre" | "open" | "post" | "overnight" | "closed";
 // A 股交易状态：盘中 / 收盘
 export type CnSession = "open" | "closed";
 
-// 面板内各自独立刷新的列表：三个标签页与排行下的四个子榜
-export type ListKey = "mine" | "index" | "sector" | RankDir;
+// 面板内各自独立刷新的列表：四个标签页与排行下的四个子榜
+export type ListKey = "mine" | "market" | "sector" | "global" | RankDir;
 
 // 分时数据点（无数据时各字段为 null）
 export interface MinutePoint {
@@ -22,21 +22,41 @@ export interface MinutePoint {
   amount: number | null;
 }
 
-// 列表行共有部分：标记、代码、名称、现价、涨跌幅（涨跌幅同时决定整行涨跌配色）
+// 列表行共有部分：代码、名称、现价、涨跌幅（涨跌幅同时决定整行涨跌配色）
 export interface BaseRow {
   code: string;
   name: string;
   current: string;
   changePercent: string;
-  // 是否支持点击展开详情；全球行情没有详细指标与分时，置 false
-  expandable?: boolean;
 }
 
-// 列表行（自选 / 指数 / 涨跌榜），名称与行尾文案由扩展端处理好
+// 列表行（自选 / 大盘 / 涨跌榜），名称与行尾文案由扩展端处理好
 export interface RowItem extends BaseRow {
   changeValue: string;
-  // 行尾展示文案：自选为封单，指数页为昨日涨跌
+  // 行尾展示文案：自选为封单，大盘与涨跌榜为空
   tail: string;
+}
+
+// 全球行情行：只保留展示所需字段，股指没有昨日涨跌时 prev 为空
+export interface GlobalRowItem {
+  name: string;
+  current: string;
+  changePercent: string;
+  prev: string;
+}
+
+// 涨跌分布分档：dir 决定彩色模式下的着色方向
+export interface BreadthBucket {
+  label: string;
+  count: number;
+  dir: "up" | "dn" | "flat";
+}
+
+// 全市场涨跌分布：median 已带符号与百分号
+export interface MarketBreadth {
+  total: number;
+  median: string;
+  buckets: BreadthBucket[];
 }
 
 // 资金榜行：尾部两列是净额与净额占比，与行情行不共用
@@ -73,7 +93,18 @@ export interface DetailQuote {
 // 扩展 → webview：每条列表消息带该列表自己的取数时刻，只更新对应的那一份
 export type ToView =
   | { type: "mine"; items: RowItem[]; time: string }
-  | { type: "index"; items: RowItem[]; time: string }
+  | {
+      type: "market";
+      items: RowItem[];
+      breadth: MarketBreadth;
+      time: string;
+    }
+  | {
+      type: "global";
+      indices: GlobalRowItem[];
+      commodities: GlobalRowItem[];
+      time: string;
+    }
   | {
       type: "sector";
       items: SectorItem[];

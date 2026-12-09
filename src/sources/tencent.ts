@@ -3,7 +3,12 @@ import { get, getGbk } from "../utils/http";
 import { buildTimeSlots } from "../utils/time";
 import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
-import type { MinuteDay, MinutePoint, Stock, StockQuote } from "../types";
+import type {
+  MinuteDay,
+  MinutePoint,
+  Stock,
+  StockQuote,
+} from "../types";
 
 // 按变量名中的代码匹配（v_s_ 前缀可省略），避免返回行序与请求不一致时错位
 function parseLines<T>(
@@ -45,7 +50,7 @@ function parseSimple(fields: string[], code: string): Stock | null {
     current: safeNumber(fields[3]).toFixed(dec),
     changeValue: safeNumber(fields[4]).toFixed(dec),
     changePercent: safeNumber(fields[5]).toFixed(2),
-    amount: safeNumber(fields[7]),
+    amount: safeNumber(fields[7]) * 10000,
     isETF,
     dateTime: "",
   };

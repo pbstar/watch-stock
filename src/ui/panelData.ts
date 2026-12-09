@@ -1,13 +1,16 @@
 // 面板取数编排：只处理面板单独取数的列表，自选行情由主循环统一推送
 import {
   FLOW_FETCH_SIZE,
-  INDEX_CODES,
+  GLOBAL_COMMODITIES,
+  GLOBAL_INDICES,
+  MARKET_INDICES,
   RANK_SIZE,
   SECTOR_PAIRS,
 } from "../constants";
 import {
   getGlobalList,
   getGlobalPrevChanges,
+  getMarketBreadth,
   getMoneyFlowList,
   getRankList,
   getStockList,
@@ -22,7 +25,12 @@ import {
   isTradingTime,
 } from "../utils/time";
 import { quoteRow, toFlowRow, toGlobalRow, toRow } from "./viewRows";
-import type { ListKey, RankDir, ToView } from "../shared/protocol";
+import type {
+  ListKey,
+  MarketBreadth,
+  RankDir,
+  ToView,
+} from "../shared/protocol";
 import type { MinuteDay, Stock } from "../types";
 
 type FetchKey = Exclude<ListKey, "mine">;
@@ -36,23 +44,62 @@ export interface ListPayload {
   fetchedAt: number | null;
 }
 
-// 大盘指数与全球行情同一套刷新；昨日涨跌按天缓存，当天不再重复请求
-async function loadIndex(): Promise<ListPayload> {
-  const [domestic, global, prev] = await Promise.all([
-    getStockList(INDEX_CODES),
+// 分布取数失败时沿用上一次成功结果，避免面板闪回空态
+let lastBreadth: { data: MarketBreadth; fetchedAt: number | null } | null =
+  null;
+const EMPTY_BREADTH: MarketBreadth = { total: 0, median: "-", buckets: [] };
+
+// 大盘：五大指数 + 涨跌分布；分布失败时沿用上一次成功结果
+async function loadMarket(): Promise<ListPayload> {
+  const [quotes, breadth] = await Promise.all([
+    getStockList(MARKET_INDICES.map((i) => i.code)),
+    getMarketBreadth(),
+  ]);
+  if (breadth.breadth) {
+    lastBreadth = { data: breadth.breadth, fetchedAt: breadth.fetchedAt };
+  }
+
+  const nameMap = new Map(MARKET_INDICES.map((i) => [i.code, i.name]));
+  // 顶栏时间取指数与涨跌分布中较早的取数时刻
+  const stamps = [quotes.fetchedAt, lastBreadth?.fetchedAt].filter(
+    (t): t is number => t != null,
+  );
+  const fetchedAt = stamps.length ? Math.min(...stamps) : null;
+
+  return {
+    msg: {
+      type: "market",
+      items: quotes.data.map((s) => toRow(s, nameMap.get(s.code) ?? s.name)),
+      breadth: lastBreadth?.data ?? EMPTY_BREADTH,
+      time: formatStamp(fetchedAt),
+    },
+    codes: quotes.data.map((r) => r.code),
+    fetchedAt,
+  };
+}
+
+// 全球：股指与商品同一套刷新；昨日涨跌按天缓存，当天不再重复请求
+async function loadGlobal(): Promise<ListPayload> {
+  const [global, prev] = await Promise.all([
     getGlobalList(),
     getGlobalPrevChanges(),
   ]);
+  const quoteMap = new Map(global.data.map((s) => [s.code, s]));
   const prevMap = new Map(prev.data.map((r) => [r.code, r.changePercent]));
-  const items = [
-    ...domestic.data.map(toRow),
-    ...global.data.map((s) => toGlobalRow(s, prevMap.get(s.code))),
-  ];
   return {
-    msg: { type: "index", items, time: formatStamp(domestic.fetchedAt) },
-    // 全球行情不支持展开，只有 A 股指数进入可展开代码集合
-    codes: domestic.data.map((r) => r.code),
-    fetchedAt: domestic.fetchedAt,
+    msg: {
+      type: "global",
+      indices: GLOBAL_INDICES.map((c) =>
+        toGlobalRow(c.name, quoteMap.get(c.code)),
+      ),
+      commodities: GLOBAL_COMMODITIES.map((c) =>
+        toGlobalRow(c.name, quoteMap.get(c.code), prevMap.get(c.code)),
+      ),
+      time: formatStamp(global.fetchedAt),
+    },
+    // 全球行情不支持展开，不进入可展开代码集合
+    codes: [],
+    fetchedAt: global.fetchedAt,
   };
 }
 
@@ -122,7 +169,8 @@ async function loadRank(dir: RankDir): Promise<ListPayload> {
 
 // 按列表取数：一次只取一个列表，各列表互不并发
 export async function loadList(key: FetchKey): Promise<ListPayload> {
-  if (key === "index") return loadIndex();
+  if (key === "market") return loadMarket();
+  if (key === "global") return loadGlobal();
   if (key === "sector") return loadSector();
   return loadRank(key);
 }

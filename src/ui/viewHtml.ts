@@ -23,8 +23,9 @@ export function buildPanelHtml(
 <body>
 <div class="bar">
 <span class="tab" data-tab="mine">自选</span>
-<span class="tab" data-tab="index">指数</span>
+<span class="tab" data-tab="market">大盘</span>
 <span class="tab" data-tab="sector">板块</span>
+<span class="tab" data-tab="global">全球</span>
 <span class="tab" data-tab="rank">排行</span>
 <span class="time" id="time"></span>
 <span class="refresh" title="刷新">↻</span>
