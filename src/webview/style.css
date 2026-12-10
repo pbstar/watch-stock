@@ -194,14 +194,35 @@ body.sector .sector-head {
 
 /* 分时图：位于详情区内 */
 .chart {
-  position: relative;
-  width: 300px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 12px;
   margin-top: 4px;
+}
+
+.chart-column {
+  position: relative;
+  flex: none;
   cursor: crosshair;
 }
 
 .chart svg {
   display: block;
+}
+
+.chart-column > svg + svg {
+  margin-top: 16px;
+}
+
+.minute-dot {
+  fill: var(--fg);
+}
+
+.ratio-line {
+  fill: none;
+  stroke: var(--dim);
+  stroke-opacity: 0.5;
 }
 
 .pre-close {

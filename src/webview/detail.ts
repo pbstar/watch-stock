@@ -18,7 +18,6 @@ function metricsHtml(q: DetailQuote): string {
     ["额", formatMoney(q.amount)],
     ["昨额", formatMoney(q.prevSameAmount)],
     ["换手", q.turnoverRatio ? `${fmtNum(q.turnoverRatio)}%` : "-"],
-    ["同期额比", q.sameAmountRatio],
     ["市值", formatMoney(q.totalMarket)],
   ];
   return items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");

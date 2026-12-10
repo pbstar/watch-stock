@@ -20,6 +20,8 @@ export interface MinutePoint {
   price: number | null;
   volume: number | null;
   amount: number | null;
+  // 详情图当分钟的同期额比，仅在有同期样本时提供
+  sameAmountRatio?: number;
 }
 
 // 列表行共有部分：代码、名称、现价、涨跌幅（涨跌幅同时决定整行涨跌配色）
@@ -74,7 +76,7 @@ export interface SectorItem {
   us: string;
 }
 
-// 展开详情所需指标（StockQuote 的子集，扩展端直接传 StockQuote）
+// 展开详情所需行情字段及同一时刻的昨额
 export interface DetailQuote {
   close: string;
   open: string;
@@ -85,8 +87,6 @@ export interface DetailQuote {
   turnoverRatio: string;
   // 昨日同一时刻的累计成交额（元），无历史数据为 null
   prevSameAmount: number | null;
-  // 同期额比：今日当前累计成交额 ÷ 前 4 日同一时刻累计成交额均值
-  sameAmountRatio: string;
   totalMarket: number;
   isETF: boolean;
 }

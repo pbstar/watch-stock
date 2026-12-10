@@ -175,40 +175,25 @@ export async function loadList(key: FetchKey): Promise<ListPayload> {
   return loadRank(key);
 }
 
-// 昨额与同期额比：都以今日最后一个有效分钟为“此时”，避免集合竞价与早盘分钟数过少造成失真
-function sameTimeStats(days: MinuteDay[]): {
-  prevSameAmount: number | null;
-  sameAmountRatio: string;
-} {
-  const today = days[0];
-  // 盘前首行仍是上一交易日，此时没有“今日同时刻”可比
-  if (!today || today.date !== cnDateKey(new Date())) {
-    return { prevSameAmount: null, sameAmountRatio: "-" };
-  }
-  const last = [...today.points]
-    .reverse()
-    .find((p) => (p.amount ?? 0) > 0);
-  const todayAmount = last?.amount;
-  if (!last || todayAmount == null) {
-    return { prevSameAmount: null, sameAmountRatio: "-" };
+// 各日分时在取数时已补齐相同的交易分钟，按槽位比较可跳过缺报样本。
+function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
+  const minute = day?.points ?? [];
+  let prevSameAmount: number | null = null;
+  if (!day || day !== days[0] || day.date !== cnDateKey(new Date())) {
+    return { minute, prevSameAmount };
   }
 
-  const clock = last.time.slice(11);
-  const amountAt = (day: MinuteDay): number | null =>
-    day.points.find((p) => p.time.slice(11) === clock)?.amount ?? null;
-
-  const prevSameAmount = days[1] ? amountAt(days[1]) : null;
-  const samples = days
-    .slice(1)
-    .map(amountAt)
-    .filter((v): v is number => v != null && v > 0);
-  const avg = samples.length
-    ? samples.reduce((sum, v) => sum + v, 0) / samples.length
-    : 0;
-  return {
-    prevSameAmount,
-    sameAmountRatio: avg > 0 ? (todayAmount / avg).toFixed(2) : "-",
-  };
+  const history = days.slice(1);
+  const points = minute.map((point, i) => {
+    if (point.amount == null || point.amount <= 0) return point;
+    const amounts = history.map((d) => d.points[i]?.amount);
+    prevSameAmount = amounts[0] ?? null;
+    const samples = amounts.filter((v): v is number => v != null && v > 0);
+    if (!samples.length) return point;
+    const mean = samples.reduce((sum, v) => sum + v, 0) / samples.length;
+    return { ...point, sameAmountRatio: point.amount / mean };
+  });
+  return { minute: points, prevSameAmount };
 }
 
 // 展开行详情：完整行情与分时各自走接口缓存
@@ -222,10 +207,11 @@ export async function loadDetail(code: string): Promise<ToView> {
   const chartDay =
     minute.data.find((d) => d.points.some((p) => p.price != null)) ??
     minute.data[0];
+  const detail = detailMinutes(chartDay, minute.data);
   return {
     type: "detail",
     code,
-    quote: quote ? { ...quote, ...sameTimeStats(minute.data) } : null,
-    minute: chartDay?.points ?? [],
+    quote: quote ? { ...quote, prevSameAmount: detail.prevSameAmount } : null,
+    minute: detail.minute,
   };
 }
