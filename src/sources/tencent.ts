@@ -121,7 +121,7 @@ export async function fetchMinute(code: string): Promise<MinuteDay[]> {
   const url = `https://web.ifzq.gtimg.cn/appstock/app/day/query?code=${code}`;
   const res = JSON.parse(await get(url));
   const rows: Array<{ date?: string; data?: string[] }> =
-    // 今日 + 前 4 个交易日，足够图表与同期额比使用
+    // 今日 + 前 4 个交易日，足够图表与实时额比使用
     (res?.data?.[code]?.data ?? []).slice(0, 5);
 
   return rows.flatMap((row) => {

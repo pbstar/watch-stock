@@ -1,4 +1,4 @@
-// 左侧分时，右侧成交量与同期额比；各图共用交易分钟槽位。
+// 左侧分时，右侧成交量与实时额比；各图共用交易分钟槽位。
 import type { MinutePoint } from "../shared/protocol";
 import { formatMoney, formatVolume, signed } from "../shared/format";
 
@@ -115,8 +115,8 @@ function hoverText(
   const pct = ((d.price - ctx.preClose) / ctx.preClose) * 100;
   const avg = withAvg ? avgOf(d) : null;
   const avgText = avg == null ? "" : ` 均${avg.toFixed(ctx.dec)}`;
-  const ratio = d.sameAmountRatio == null ? "-" : `${d.sameAmountRatio.toFixed(2)}×`;
-  return `${t} ${d.price.toFixed(ctx.dec)} ${signed(pct.toFixed(2), "%")}${avgText} 量${formatVolume(vols[i])} 额${formatMoney(amounts[i])} 同期额比${ratio}`;
+  const ratio = d.realtimeAmountRatio == null ? "-" : `${d.realtimeAmountRatio.toFixed(2)}×`;
+  return `${t} ${d.price.toFixed(ctx.dec)} ${signed(pct.toFixed(2), "%")}${avgText} 量${formatVolume(vols[i])} 额${formatMoney(amounts[i])} 实时额比${ratio}`;
 }
 
 function svg(label: string, height: number, body: string): string {
@@ -140,13 +140,13 @@ function priceChart(
 }
 
 function ratioChart(ctx: ChartCtx) {
-  const values = ctx.data.map((p) => p.sameAmountRatio ?? null);
+  const values = ctx.data.map((p) => p.realtimeAmountRatio ?? null);
   const valid = values.filter((v): v is number => v != null);
   if (!valid.length) return { body: "", y: () => 0 };
   const low = Math.min(0.95, ...valid);
   const high = Math.max(1.05, ...valid);
   const y = (v: number) => 4 + ((high - v) / (high - low)) * (RATIO_H - 8);
-  const body = svg("同期额比", RATIO_H, `
+  const body = svg("实时额比", RATIO_H, `
     <line class="pre-close" x2="${WIDTH}" y1="${y(1)}" y2="${y(1)}"/>
     <path class="ratio-line" d="${linePath(ctx, values, y)}"/>
     <circle class="minute-dot" r="2" visibility="hidden"/>`);
@@ -195,7 +195,7 @@ function drawCharts(
     const point = i == null ? undefined : data[i];
     const x = i == null ? 0 : xOf(ctx, i);
     moveDot(priceDot, x, point?.price, priceY);
-    moveDot(ratioDot, x, point?.sameAmountRatio, ratio.y);
+    moveDot(ratioDot, x, point?.realtimeAmountRatio, ratio.y);
     onHover(i == null ? null : hoverText(ctx, i, vols, amounts, withAvg));
   });
 }

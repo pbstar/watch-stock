@@ -20,8 +20,8 @@ export interface MinutePoint {
   price: number | null;
   volume: number | null;
   amount: number | null;
-  // 详情图当分钟的同期额比，仅在有同期样本时提供
-  sameAmountRatio?: number;
+  // 详情图当分钟的实时额比，仅在有同期样本时提供
+  realtimeAmountRatio?: number;
 }
 
 // 列表行共有部分：代码、名称、现价、涨跌幅（涨跌幅同时决定整行涨跌配色）

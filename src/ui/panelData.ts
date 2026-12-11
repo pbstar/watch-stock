@@ -175,7 +175,14 @@ export async function loadList(key: FetchKey): Promise<ListPayload> {
   return loadRank(key);
 }
 
-// 各日分时在取数时已补齐相同的交易分钟，按槽位比较可跳过缺报样本。
+// 用窗口末与窗口开始前的累计额之差计算区间成交额。
+function windowAmount(day: MinuteDay, start: number, end: number): number | null {
+  const before = start === 0 ? 0 : day.points[start - 1]?.amount;
+  const last = day.points[end]?.amount;
+  if (before == null || last == null || before < 0 || last < before) return null;
+  return last - before;
+}
+
 function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
   const minute = day?.points ?? [];
   let prevSameAmount: number | null = null;
@@ -185,13 +192,17 @@ function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
 
   const history = days.slice(1);
   const points = minute.map((point, i) => {
-    if (point.amount == null || point.amount <= 0) return point;
-    const amounts = history.map((d) => d.points[i]?.amount);
-    prevSameAmount = amounts[0] ?? null;
-    const samples = amounts.filter((v): v is number => v != null && v > 0);
-    if (!samples.length) return point;
+    if (point.amount == null) return point;
+    if (point.amount > 0) prevSameAmount = history[0]?.points[i]?.amount ?? null;
+    const start = Math.max(0, i - 2);
+    const amount = windowAmount(day, start, i);
+    if (amount == null) return point;
+    const samples = history
+      .map((d) => windowAmount(d, start, i))
+      .filter((v): v is number => v != null);
+    if (samples.length === 0) return point;
     const mean = samples.reduce((sum, v) => sum + v, 0) / samples.length;
-    return { ...point, sameAmountRatio: point.amount / mean };
+    return mean > 0 ? { ...point, realtimeAmountRatio: amount / mean } : point;
   });
   return { minute: points, prevSameAmount };
 }
