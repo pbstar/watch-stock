@@ -1,11 +1,10 @@
-// 迷你分时图 + 成交量柱（SVG）：细线无面积、无坐标框，仅昨收与均价两条虚线
+// 上图展示分时价格，下图叠加成交量与实时额比，共用交易分钟槽位。
 import type { MinutePoint } from "../shared/protocol";
 import { formatMoney, formatVolume, signed } from "../shared/format";
 
 const PRICE_H = 100;
-const VOL_H = 24;
-const GAP = 4;
-const HEIGHT = PRICE_H + GAP + VOL_H;
+const WIDTH = 300;
+const LOWER_H = 50;
 
 // 各图表容器当前的鼠标横坐标（未悬停为 undefined），用于重画后恢复游标与读数
 const hoverX = new WeakMap<HTMLElement, number>();
@@ -43,6 +42,17 @@ function avgOf(d: MinutePoint): number | null {
   return v > 0 ? v : null;
 }
 
+// 均价是否与价格同量纲：取最后一个有效均价与最新价对比，指数会相差数量级
+function avgComparable(data: MinutePoint[], prices: number[]): boolean {
+  let avg: number | null = null;
+  for (let i = data.length - 1; i >= 0; i--) {
+    avg = avgOf(data[i]);
+    if (avg != null) break;
+  }
+  const price = prices[prices.length - 1];
+  return avg != null && avg > price * 0.2 && avg < price * 5;
+}
+
 // 折线路径（遇 null 断开），价格与均价共用
 function linePath(
   ctx: ChartCtx,
@@ -62,11 +72,16 @@ function linePath(
   return path;
 }
 
-// 价格 → y 坐标：以昨收为中心，半幅取当日最大偏离（最小正负 0.5%）并留 10% 余量
+// 短侧至少为长侧的 1/4，即昨收线上下各占至少 1/5 图高。
 function makeYOf(preClose: number, prices: number[]): (p: number) => number {
-  const dev =
-    Math.max(...prices.map((p) => Math.abs(p - preClose)), preClose * 0.005) * 1.1;
-  return (p) => ((preClose + dev - p) / (dev * 2)) * PRICE_H;
+  const rise = (Math.max(preClose, ...prices) - preClose) * 1.1;
+  const fall = (preClose - Math.min(preClose, ...prices)) * 1.1;
+  const above = Math.max(rise, fall / 4);
+  const below = Math.max(fall, rise / 4);
+  const span = Math.max(above + below, preClose * 0.01);
+  // 横盘时把补足 1% 所需的空间平分到两端。
+  const extra = (span - (above + below)) / 2;
+  return (p) => ((above + extra - (p - preClose)) / span) * PRICE_H;
 }
 
 // 成交量柱：按分钟涨跌区分，颜色/透明度由样式类控制（CSP 禁止内联 style）
@@ -78,8 +93,8 @@ function volumeBars(ctx: ChartCtx, vols: number[]): string {
       if (!vols[i]) return "";
       const prev = ctx.data[i - 1]?.price ?? d.price ?? 0;
       const up = (d.price ?? 0) >= prev;
-      const h = Math.max(1, (vols[i] / max) * VOL_H);
-      const y = HEIGHT - h;
+      const h = Math.max(1, (vols[i] / max) * LOWER_H);
+      const y = LOWER_H - h;
       return `<rect class="${up ? "vol-up" : "vol-dn"}" x="${(xOf(ctx, i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}"/>`;
     })
     .join("");
@@ -99,60 +114,109 @@ function hoverText(
   const pct = ((d.price - ctx.preClose) / ctx.preClose) * 100;
   const avg = withAvg ? avgOf(d) : null;
   const avgText = avg == null ? "" : ` 均${avg.toFixed(ctx.dec)}`;
-  return `${t} ${d.price.toFixed(ctx.dec)} ${signed(pct.toFixed(2), "%")}${avgText} 量${formatVolume(vols[i])} 额${formatMoney(amounts[i])}`;
+  const ratio = d.realtimeAmountRatio == null ? "-" : `${d.realtimeAmountRatio.toFixed(2)}×`;
+  return `${t} ${d.price.toFixed(ctx.dec)} ${signed(pct.toFixed(2), "%")}${avgText} 量${formatVolume(vols[i])} 额${formatMoney(amounts[i])} 实时额比${ratio}`;
 }
 
-// 渲染到容器；withAvg 控制均价虚线（指数均价与点位不同量纲，不画）；onHover 传 null 表示离开
+function svg(label: string, height: number, body: string): string {
+  return `<svg width="${WIDTH}" height="${height}" aria-label="${label}">${body}</svg>`;
+}
+
+function priceChart(
+  ctx: ChartCtx,
+  y: (v: number) => number,
+  withAvg: boolean,
+  up: boolean,
+): string {
+  const path = linePath(ctx, ctx.data.map((d) => d.price), y);
+  const avg = withAvg ? linePath(ctx, ctx.data.map(avgOf), y) : "";
+  const closeY = y(ctx.preClose);
+  return svg("分时价格", PRICE_H, `
+    <line class="pre-close" x2="${WIDTH}" y1="${closeY}" y2="${closeY}"/>
+    <path class="${up ? "line-up" : "line-dn"}" d="${path}"/>
+    <path class="avg-line" d="${avg}"/>
+    <circle class="minute-dot" r="2" visibility="hidden"/>`);
+}
+
+function ratioOverlay(ctx: ChartCtx) {
+  const values = ctx.data.map((p) => p.realtimeAmountRatio ?? null);
+  const valid = values.filter((v): v is number => v != null);
+  if (!valid.length) return { body: "", y: () => 0 };
+  const low = Math.min(0.95, ...valid);
+  const high = Math.max(1.05, ...valid);
+  const y = (v: number) => 4 + ((high - v) / (high - low)) * (LOWER_H - 8);
+  const body = `
+    <line class="pre-close" x2="${WIDTH}" y1="${y(1)}" y2="${y(1)}"/>
+    <path class="ratio-line" d="${linePath(ctx, values, y)}"/>
+    <circle class="minute-dot" r="2" visibility="hidden"/>`;
+  return { body, y };
+}
+
 export function renderChart(
   el: HTMLElement,
   data: MinutePoint[],
   preClose: number,
   dec: number,
-  withAvg: boolean,
   onHover: (text: string | null) => void,
 ): void {
-  // 宽度取自容器（style.css 中 .chart 的固定宽度）
-  const width = el.clientWidth;
-  // 停牌或非交易时段的点没有价格，单独取有效价格点供折线与判定复用
   const prices = data.flatMap((d) => (d.price == null ? [] : [d.price]));
-  if (!prices.length || !preClose || width < 10) {
+  if (!prices.length || !preClose) {
     el.innerHTML = '<div class="dim">暂无分时</div>';
     el.onmousemove = el.onmouseleave = null;
     hoverX.delete(el);
     onHover(null);
     return;
   }
-  const ctx: ChartCtx = { data, preClose, dec, width };
-  const vols = minuteDeltas(data, (d) => d.volume);
-  const amounts = minuteDeltas(data, (d) => d.amount);
-  const yOf = makeYOf(preClose, prices);
-  const avgPath = withAvg ? linePath(ctx, data.map(avgOf), yOf) : "";
-  const pcY = PRICE_H / 2;
-  const last = prices[prices.length - 1];
-  el.innerHTML = `<svg width="${width}" height="${HEIGHT}" viewBox="0 0 ${width} ${HEIGHT}">
-    <line class="pre-close" x1="0" y1="${pcY}" x2="${width}" y2="${pcY}"/>
-    <path class="${last >= preClose ? "line-up" : "line-dn"}" d="${linePath(ctx, data.map((d) => d.price), yOf)}"/>
-    ${avgPath ? `<path class="avg-line" d="${avgPath}"/>` : ""}
-    ${volumeBars(ctx, vols)}
-  </svg><div class="cursor"></div>`;
-  bindHover(el, ctx, vols, amounts, withAvg, onHover);
+  const ctx: ChartCtx = { data, preClose, dec, width: WIDTH };
+  drawCharts(el, ctx, prices, onHover);
 }
 
-function bindHover(
+function drawCharts(
   el: HTMLElement,
   ctx: ChartCtx,
-  vols: number[],
-  amounts: number[],
-  withAvg: boolean,
+  prices: number[],
   onHover: (text: string | null) => void,
 ): void {
+  const { data, preClose } = ctx;
+  const vols = minuteDeltas(data, (d) => d.volume);
+  const amounts = minuteDeltas(data, (d) => d.amount);
+  const withAvg = avgComparable(data, prices);
+  const priceY = makeYOf(preClose, prices);
+  const ratio = ratioOverlay(ctx);
+  const lower = svg("分钟成交量与实时额比", LOWER_H, volumeBars(ctx, vols) + ratio.body);
+  const price = priceChart(ctx, priceY, withAvg, prices[prices.length - 1] >= preClose);
+  el.innerHTML = `${price}${lower}<div class="cursor"></div>`;
+  const [priceDot, ratioDot] = el.querySelectorAll<SVGCircleElement>(".minute-dot");
+  bindHover(el, ctx, (i) => {
+    const point = i == null ? undefined : data[i];
+    const x = i == null ? 0 : xOf(ctx, i);
+    moveDot(priceDot, x, point?.price, priceY);
+    moveDot(ratioDot, x, point?.realtimeAmountRatio, ratio.y);
+    onHover(i == null ? null : hoverText(ctx, i, vols, amounts, withAvg));
+  });
+}
+
+function moveDot(
+  dot: SVGCircleElement | undefined,
+  x: number,
+  value: number | null | undefined,
+  y: (v: number) => number,
+): void {
+  if (!dot) return;
+  dot.setAttribute("visibility", value == null ? "hidden" : "visible");
+  if (value == null) return;
+  dot.setAttribute("cx", String(x));
+  dot.setAttribute("cy", String(y(value)));
+}
+
+function bindHover(el: HTMLElement, ctx: ChartCtx, read: (i: number | null) => void): void {
   const cursor = el.querySelector<HTMLElement>(".cursor")!;
   const show = (x: number) => {
-    const n = ctx.data.length;
-    const i = Math.max(0, Math.min(n - 1, Math.round((x / ctx.width) * (n - 1))));
+    const last = ctx.data.length - 1;
+    const i = Math.max(0, Math.min(last, Math.round(x / ctx.width * last)));
     cursor.style.left = `${xOf(ctx, i)}px`;
     cursor.style.display = "block";
-    onHover(hoverText(ctx, i, vols, amounts, withAvg));
+    read(i);
   };
   el.onmousemove = (e) => {
     const x = e.clientX - el.getBoundingClientRect().left;
@@ -162,9 +226,8 @@ function bindHover(
   el.onmouseleave = () => {
     hoverX.delete(el);
     cursor.style.display = "none";
-    onHover(null);
+    read(null);
   };
-  // 数据刷新重画时鼠标仍停在图上：按原位置恢复，读数随新数据更新
   const x = hoverX.get(el);
   if (x !== undefined) show(x);
 }

@@ -20,7 +20,7 @@ function baseCells(row: BaseRow, marker: string): string {
     ${numCell(signed(row.changePercent, "%"), cls)}`;
 }
 
-// 行情行单元格：涨跌额 + 行尾文案（封单或昨日涨跌）
+// 行情行单元格：涨跌额 + 行尾文案（自选为封单）
 export function quoteCells(s: RowItem, marker: string): string {
   const cls = dirClass(s.changePercent);
   return `${baseCells(s, marker)}

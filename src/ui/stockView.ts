@@ -78,7 +78,10 @@ export class StockViewProvider
   // 主循环每个周期调用：自选行情直接复用状态栏这一份，其余列表到点才刷新
   onMainTick(stocks: Stock[], now: Date, fetchedAt: number | null): void {
     // 时间取数据真实的取数成功时刻，命中缓存时不会显示成主循环的当前时间
-    this.mine = { items: stocks.map(toRow), time: formatStamp(fetchedAt, now) };
+    this.mine = {
+      items: stocks.map((s) => toRow(s)),
+      time: formatStamp(fetchedAt, now),
+    };
     if (!this.view?.visible) return;
     if (this.activeKey === "mine") {
       this.showMine();
@@ -147,8 +150,8 @@ export class StockViewProvider
     this.refreshedAt[key] = fetchedAt ?? startedAt;
     this.listCodes = codes;
     this.post(msg);
-    // 板块不支持展开，其余列表的展开行随列表一起刷新
-    if (key !== "sector") await this.pushDetail();
+    // 板块与全球不支持展开，其余列表的展开行随列表一起刷新
+    if (key !== "sector" && key !== "global") await this.pushDetail();
   }
 
   // 自选列表直接展示主循环最近一次推送的行情，不再单独取数

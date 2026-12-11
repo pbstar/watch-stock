@@ -8,8 +8,7 @@ export interface DetailData {
   minute: MinutePoint[];
 }
 
-// compact 为精简模式（指数）：指数无换手、量比、市值等个股指标，保留行情、成交与同期成交对比
-function metricsHtml(q: DetailQuote, compact: boolean): string {
+function metricsHtml(q: DetailQuote): string {
   const d = decOf(q.isETF);
   const items: [string, string][] = [
     ["今开", fmtNum(q.open, d)],
@@ -18,17 +17,9 @@ function metricsHtml(q: DetailQuote, compact: boolean): string {
     ["量", formatVolume(q.volume)],
     ["额", formatMoney(q.amount)],
     ["昨额", formatMoney(q.prevSameAmount)],
+    ["换手", q.turnoverRatio ? `${fmtNum(q.turnoverRatio)}%` : "-"],
+    ["市值", formatMoney(q.totalMarket)],
   ];
-  if (!compact) {
-    items.push(
-      ["换手", q.turnoverRatio ? `${fmtNum(q.turnoverRatio)}%` : "-"],
-      ["量比", fmtNum(q.volumeRatio)],
-    );
-  }
-  items.push(["同期额比", q.sameAmountRatio]);
-  if (!compact) {
-    items.push(["市值", formatMoney(q.totalMarket)]);
-  }
   return items.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join("");
 }
 
@@ -38,7 +29,7 @@ export class DetailBlock {
   // 已画进图表的数据，与 data 比对决定是否需要重画
   private drawn: DetailData | undefined;
 
-  constructor(private readonly compact: boolean) {
+  constructor() {
     this.element = document.createElement("div");
     this.element.className = "detail";
     this.element.innerHTML = `<div class="metrics">加载中</div>
@@ -52,7 +43,7 @@ export class DetailBlock {
     const metrics = this.element.querySelector<HTMLElement>(".metrics")!;
     if (!data) metrics.textContent = "加载中";
     else if (!data.quote) metrics.textContent = "暂无数据";
-    else metrics.innerHTML = metricsHtml(data.quote, this.compact);
+    else metrics.innerHTML = metricsHtml(data.quote);
     this.draw();
   }
 
@@ -80,7 +71,6 @@ export class DetailBlock {
       data.minute,
       Number(quote.close),
       decOf(quote.isETF),
-      !this.compact,
       (text) => {
         hover.textContent = text ?? "";
       },

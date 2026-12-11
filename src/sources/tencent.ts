@@ -3,7 +3,12 @@ import { get, getGbk } from "../utils/http";
 import { buildTimeSlots } from "../utils/time";
 import { isFund, safeNumber } from "../utils/stock";
 import { decOf } from "../shared/format";
-import type { MinuteDay, MinutePoint, Stock, StockQuote } from "../types";
+import type {
+  MinuteDay,
+  MinutePoint,
+  Stock,
+  StockQuote,
+} from "../types";
 
 // 按变量名中的代码匹配（v_s_ 前缀可省略），避免返回行序与请求不一致时错位
 function parseLines<T>(
@@ -45,7 +50,7 @@ function parseSimple(fields: string[], code: string): Stock | null {
     current: safeNumber(fields[3]).toFixed(dec),
     changeValue: safeNumber(fields[4]).toFixed(dec),
     changePercent: safeNumber(fields[5]).toFixed(2),
-    amount: safeNumber(fields[7]),
+    amount: safeNumber(fields[7]) * 10000,
     isETF,
     dateTime: "",
   };
@@ -81,7 +86,6 @@ function parseFull(fields: string[], code: string): StockQuote | null {
     turnoverRatio: safeNumber(fields[38]).toFixed(2),
     pe: safeNumber(fields[39]),
     totalMarket: safeNumber(fields[45]) * 100000000,
-    volumeRatio: safeNumber(fields[49]).toFixed(2),
     isETF,
     dateTime,
   };
@@ -117,7 +121,7 @@ export async function fetchMinute(code: string): Promise<MinuteDay[]> {
   const url = `https://web.ifzq.gtimg.cn/appstock/app/day/query?code=${code}`;
   const res = JSON.parse(await get(url));
   const rows: Array<{ date?: string; data?: string[] }> =
-    // 今日 + 前 4 个交易日，足够图表与同期额比使用
+    // 今日 + 前 4 个交易日，足够图表与实时额比使用
     (res?.data?.[code]?.data ?? []).slice(0, 5);
 
   return rows.flatMap((row) => {

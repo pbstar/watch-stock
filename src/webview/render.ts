@@ -1,7 +1,9 @@
 // 按当前标签渲染面板：内容区交给列表或网格，展开行的详情块由列表负责落位
 import type { ViewState } from "./viewState";
 import { flowCells, quoteCells } from "./cells";
+import { renderGlobal } from "./global";
 import { renderList } from "./list";
+import { renderMarket } from "./market";
 import { renderSector, sectorNoteText } from "./sector";
 
 // 面板固定的 DOM 节点，导入时一次取好（脚本在 body 末尾加载，此时节点已就绪）
@@ -13,8 +15,9 @@ export const note = document.querySelector<HTMLElement>("#sector-note")!;
 // 顶栏时间只取当前列表自己的刷新时刻，与状态栏及其他列表无关
 function currentTime(state: ViewState): string {
   if (state.tab === "mine") return state.data.mine.time;
-  if (state.tab === "index") return state.data.index.time;
+  if (state.tab === "market") return state.data.market.time;
   if (state.tab === "sector") return state.data.sector.time;
+  if (state.tab === "global") return state.data.global.time;
   return state.data.rank[state.rankDir].time;
 }
 
@@ -42,8 +45,15 @@ export function render(state: ViewState): void {
     renderRank(state);
     return;
   }
-  const list = state.tab === "index" ? state.data.index : state.data.mine;
-  renderList(content, list.items, state.open, quoteCells);
+  if (state.tab === "market") {
+    renderMarket(content, state.data.market, state.open);
+    return;
+  }
+  if (state.tab === "global") {
+    renderGlobal(content, state.data.global);
+    return;
+  }
+  renderList(content, state.data.mine.items, state.open, quoteCells);
 }
 
 // 排行子榜两套列：涨跌榜是行情行，资金榜是资金行，行内都可展开

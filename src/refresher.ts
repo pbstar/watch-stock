@@ -9,7 +9,7 @@ import {
 import { checkLargeTip, clearLargeTipCache } from "./managers/largeManager";
 import { checkAlarms } from "./managers/alarmManager";
 import {
-  formatDateKey,
+  cnDateKey,
   getUsSession,
   isTradingTime,
   isMorningAuctionTime,
@@ -44,7 +44,7 @@ export async function refreshData(
 
 // 跨交易日时清空封单/大单监控缓存与接口缓存，避免隔日首帧用昨日快照误报异动
 function clearDailyCaches(now: Date): void {
-  const tradeDate = formatDateKey(now);
+  const tradeDate = cnDateKey(now);
   if (tradeDate === lastTradeDate) return;
   lastTradeDate = tradeDate;
   clearMarketCache();

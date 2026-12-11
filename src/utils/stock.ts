@@ -19,11 +19,6 @@ export function isFund(code: string, name: string, current: number): boolean {
   return isFundByCode || isFundByName || isFundByPrice;
 }
 
-// 是否为基金代码（6位纯数字且首位为 5 或 1）
-export function isFundCode(code: string): boolean {
-  return /^[51]\d{5}$/.test(code);
-}
-
 // 安全转数字
 export function safeNumber(val: unknown): number {
   const n = parseFloat(String(val));

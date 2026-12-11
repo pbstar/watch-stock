@@ -1,10 +1,10 @@
 // 股票管理：增/删/清/排序
 import * as vscode from "vscode";
+import { isValidStockCode } from "../utils/stock";
 import { sendMsg } from "../utils/msg";
-import { isValidStockCode, isFundCode } from "../utils/stock";
-import { getStockList, searchStockCode } from "../services/marketApi";
+import { getStockList, searchStocks } from "../services/marketApi";
 import { config } from "../config";
-import type { Stock } from "../types";
+import type { CodeNameConfig, Stock } from "../types";
 
 // 快速选择项：附带原始下标、code 与行情，便于调用点定制文案与定位
 export interface StockOption extends vscode.QuickPickItem {
@@ -29,6 +29,33 @@ export async function buildStockOptions(
   });
 }
 
+async function resolveStockCode(stockInput: string): Promise<string | null> {
+  if (isValidStockCode(stockInput)) return stockInput.toLowerCase();
+  if (/^[51]\d{5}$/.test(stockInput)) {
+    const market = stockInput.startsWith("5") ? "sh" : "sz";
+    return market + stockInput;
+  }
+
+  let candidates: CodeNameConfig[];
+  try {
+    candidates = await searchStocks(stockInput);
+  } catch {
+    sendMsg("股票搜索失败，请检查网络后重试", { type: "error" });
+    return null;
+  }
+  if (!candidates.length) {
+    sendMsg(`没有找到与“${stockInput}”匹配的股票`, { type: "warning" });
+    return null;
+  }
+
+  if (candidates.length === 1) return candidates[0].code;
+  const selected = await vscode.window.showQuickPick(
+    candidates.map(({ code, name }) => ({ code, label: name, description: code })),
+    { placeHolder: "选择要添加的股票", matchOnDescription: true },
+  );
+  return selected?.code ?? null;
+}
+
 // 添加股票，成功返回 true
 export async function addStock(): Promise<boolean> {
   const input = await vscode.window.showInputBox({
@@ -44,26 +71,8 @@ export async function addStock(): Promise<boolean> {
 
   if (!input) return false;
 
-  const stockInput = input.trim();
-  let stockCode: string | null = null;
-
-  if (isValidStockCode(stockInput)) {
-    stockCode = stockInput;
-  } else if (isFundCode(stockInput)) {
-    stockCode = stockInput.startsWith("5")
-      ? `sh${stockInput}`
-      : `sz${stockInput}`;
-  } else {
-    stockCode = await searchStockCode(stockInput);
-  }
-
-  if (!stockCode) {
-    sendMsg(`股票获取失败："${stockInput}"，请稍后重试`, { type: "error" });
-    return false;
-  }
-
-  // 统一转为小写，后续比较和存储均使用标准化代码
-  stockCode = stockCode.toLowerCase();
+  const stockCode = await resolveStockCode(input.trim());
+  if (!stockCode) return false;
 
   const stocks = config.getStocks();
   if (stocks.includes(stockCode)) {

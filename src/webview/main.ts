@@ -75,15 +75,14 @@ bar.addEventListener("click", (e) => {
 });
 
 content.addEventListener("click", (e) => {
-  if (state.tab === "sector") return;
-  const row = (e.target as HTMLElement).closest<HTMLElement>(".row");
-  // 全球行情没有详细指标与分时，点击不展开
-  if (!row || row.dataset.noExpand) return;
-  const code = row.dataset.code === state.open?.code ? null : row.dataset.code!;
-  // 指数无个股指标，详情块按精简模式渲染
-  state.open = code
-    ? { code, block: new DetailBlock(state.tab === "index") }
-    : null;
+  // 板块为平铺网格，全球行情行不支持展开
+  if (state.tab === "sector" || state.tab === "global") return;
+  const item = (e.target as HTMLElement).closest<HTMLElement>(
+    ".row, .market-item",
+  );
+  if (!item) return;
+  const code = item.dataset.code === state.open?.code ? null : item.dataset.code!;
+  state.open = code ? { code, block: new DetailBlock() } : null;
   vscode.postMessage({ type: "expand", code });
   render(state);
 });
@@ -94,8 +93,19 @@ window.addEventListener("message", (e: MessageEvent<ToView>) => {
     case "mine":
       state.data.mine = { items: msg.items, time: msg.time };
       break;
-    case "index":
-      state.data.index = { items: msg.items, time: msg.time };
+    case "market":
+      state.data.market = {
+        items: msg.items,
+        time: msg.time,
+        breadth: msg.breadth,
+      };
+      break;
+    case "global":
+      state.data.global = {
+        indices: msg.indices,
+        commodities: msg.commodities,
+        time: msg.time,
+      };
       break;
     case "sector":
       state.data.sector = {

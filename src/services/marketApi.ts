@@ -1,7 +1,9 @@
 // 行情接口统一入口：路由数据源 + 接口级缓存 + 主动刷新与失效
 import {
+  BREADTH_CACHE_TTL,
   FLOW_CACHE_TTL,
-  GLOBAL_ITEMS,
+  GLOBAL_COMMODITIES,
+  GLOBAL_INDICES,
   MINUTE_CACHE_TTL,
   QUOTE_CACHE_TTL,
   RANK_CACHE_TTL,
@@ -14,7 +16,10 @@ import {
 import type { CacheResult } from "../utils/cache";
 import { formatDateKey, isMorningAuctionTime } from "../utils/time";
 import * as sina from "../sources/sina";
+import * as sinaBreadth from "../sources/sinaBreadth";
+import * as sinaGlobal from "../sources/sinaGlobal";
 import * as tencent from "../sources/tencent";
+import type { MarketBreadth } from "../shared/protocol";
 import type {
   GlobalPrevChange,
   MinuteDay,
@@ -99,15 +104,16 @@ export async function getUsStockList(
 
 // 全球经济数据：与指数行情共用刷新节奏，空结果不缓存，下一轮自动重试
 export async function getGlobalList(): Promise<CacheResult<Stock>> {
+  const items = [...GLOBAL_INDICES, ...GLOBAL_COMMODITIES];
   return cachedFetch<Stock>({
-    key: `sina:global:${GLOBAL_ITEMS.map((i) => i.code).join(",")}`,
+    key: `sina:global:${items.map((i) => i.code).join(",")}`,
     ttl: QUOTE_CACHE_TTL,
     cacheEmpty: false,
-    load: () => sina.fetchGlobalQuotes(GLOBAL_ITEMS),
+    load: () => sinaGlobal.fetchGlobalQuotes(items),
   });
 }
 
-// 前一日涨跌：日线一天只变一次，按日期缓存
+// 商品前一日涨跌：日线一天只变一次，按日期缓存
 export async function getGlobalPrevChanges(): Promise<
   CacheResult<GlobalPrevChange>
 > {
@@ -115,8 +121,25 @@ export async function getGlobalPrevChanges(): Promise<
     key: `sina:global:prev:${formatDateKey(new Date())}`,
     ttl: 24 * 60 * 60 * 1000,
     cacheEmpty: false,
-    load: () => sina.fetchGlobalPrevChanges(GLOBAL_ITEMS),
+    load: () => sinaGlobal.fetchGlobalPrevChanges(GLOBAL_COMMODITIES),
   });
+}
+
+// 全市场涨跌分布：缓存层以数组为单位，单对象用长度为 1 的数组承载
+export async function getMarketBreadth(): Promise<{
+  breadth: MarketBreadth | null;
+  fetchedAt: number | null;
+}> {
+  const { data, fetchedAt } = await cachedFetch<MarketBreadth>({
+    key: "sina:breadth:hs_a",
+    ttl: BREADTH_CACHE_TTL,
+    cacheEmpty: false,
+    load: async () => {
+      const breadth = await sinaBreadth.fetchMarketBreadth();
+      return breadth.total > 0 ? [breadth] : [];
+    },
+  });
+  return { breadth: data[0] ?? null, fetchedAt };
 }
 
 // 涨跌排行：沪深京 A 股全市场按涨跌幅取头部
@@ -145,7 +168,7 @@ export async function getMoneyFlowList(
   });
 }
 
-// 分时数据：今日 + 前 4 个交易日，供图表与同期额比共用
+// 分时数据：今日 + 前 4 个交易日，供图表与实时额比共用
 export async function getStockMinute(
   code: string,
 ): Promise<CacheResult<MinuteDay>> {
@@ -157,15 +180,7 @@ export async function getStockMinute(
   });
 }
 
-// 名称 -> 标准代码
-export async function searchStockCode(
-  keyword: string,
-): Promise<string | null> {
-  const trimmed = keyword?.trim();
-  if (!trimmed) return null;
-
-  return sina.searchCode(trimmed);
-}
+export { searchStocks } from "../sources/sina";
 
 // 清空全部接口缓存（手动刷新、跨交易日、扩展释放），下一次读取重新取数
 export function clearMarketCache(): void {

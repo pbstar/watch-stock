@@ -50,7 +50,6 @@ export interface StockQuote {
   turnoverRatio: string;
   pe: number;
   totalMarket: number;
-  volumeRatio: string;
   isETF: boolean;
   dateTime: string;
 }

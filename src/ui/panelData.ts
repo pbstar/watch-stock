@@ -1,13 +1,16 @@
 // 面板取数编排：只处理面板单独取数的列表，自选行情由主循环统一推送
 import {
   FLOW_FETCH_SIZE,
-  INDEX_CODES,
+  GLOBAL_COMMODITIES,
+  GLOBAL_INDICES,
+  MARKET_INDICES,
   RANK_SIZE,
   SECTOR_PAIRS,
 } from "../constants";
 import {
   getGlobalList,
   getGlobalPrevChanges,
+  getMarketBreadth,
   getMoneyFlowList,
   getRankList,
   getStockList,
@@ -16,13 +19,18 @@ import {
   getUsStockList,
 } from "../services/marketApi";
 import {
-  formatDateKey,
+  cnDateKey,
   formatStamp,
   getUsSession,
   isTradingTime,
 } from "../utils/time";
 import { quoteRow, toFlowRow, toGlobalRow, toRow } from "./viewRows";
-import type { ListKey, RankDir, ToView } from "../shared/protocol";
+import type {
+  ListKey,
+  MarketBreadth,
+  RankDir,
+  ToView,
+} from "../shared/protocol";
 import type { MinuteDay, Stock } from "../types";
 
 type FetchKey = Exclude<ListKey, "mine">;
@@ -36,23 +44,62 @@ export interface ListPayload {
   fetchedAt: number | null;
 }
 
-// 大盘指数与全球行情同一套刷新；昨日涨跌按天缓存，当天不再重复请求
-async function loadIndex(): Promise<ListPayload> {
-  const [domestic, global, prev] = await Promise.all([
-    getStockList(INDEX_CODES),
+// 分布取数失败时沿用上一次成功结果，避免面板闪回空态
+let lastBreadth: { data: MarketBreadth; fetchedAt: number | null } | null =
+  null;
+const EMPTY_BREADTH: MarketBreadth = { total: 0, mean: "-", median: "-", buckets: [] };
+
+// 大盘：五大指数 + 涨跌分布；分布失败时沿用上一次成功结果
+async function loadMarket(): Promise<ListPayload> {
+  const [quotes, breadth] = await Promise.all([
+    getStockList(MARKET_INDICES.map((i) => i.code)),
+    getMarketBreadth(),
+  ]);
+  if (breadth.breadth) {
+    lastBreadth = { data: breadth.breadth, fetchedAt: breadth.fetchedAt };
+  }
+
+  const nameMap = new Map(MARKET_INDICES.map((i) => [i.code, i.name]));
+  // 顶栏时间取指数与涨跌分布中较早的取数时刻
+  const stamps = [quotes.fetchedAt, lastBreadth?.fetchedAt].filter(
+    (t): t is number => t != null,
+  );
+  const fetchedAt = stamps.length ? Math.min(...stamps) : null;
+
+  return {
+    msg: {
+      type: "market",
+      items: quotes.data.map((s) => toRow(s, nameMap.get(s.code) ?? s.name)),
+      breadth: lastBreadth?.data ?? EMPTY_BREADTH,
+      time: formatStamp(fetchedAt),
+    },
+    codes: quotes.data.map((r) => r.code),
+    fetchedAt,
+  };
+}
+
+// 全球：股指与商品同一套刷新；昨日涨跌按天缓存，当天不再重复请求
+async function loadGlobal(): Promise<ListPayload> {
+  const [global, prev] = await Promise.all([
     getGlobalList(),
     getGlobalPrevChanges(),
   ]);
+  const quoteMap = new Map(global.data.map((s) => [s.code, s]));
   const prevMap = new Map(prev.data.map((r) => [r.code, r.changePercent]));
-  const items = [
-    ...domestic.data.map(toRow),
-    ...global.data.map((s) => toGlobalRow(s, prevMap.get(s.code))),
-  ];
   return {
-    msg: { type: "index", items, time: formatStamp(domestic.fetchedAt) },
-    // 全球行情不支持展开，只有 A 股指数进入可展开代码集合
-    codes: domestic.data.map((r) => r.code),
-    fetchedAt: domestic.fetchedAt,
+    msg: {
+      type: "global",
+      indices: GLOBAL_INDICES.map((c) =>
+        toGlobalRow(c.name, quoteMap.get(c.code)),
+      ),
+      commodities: GLOBAL_COMMODITIES.map((c) =>
+        toGlobalRow(c.name, quoteMap.get(c.code), prevMap.get(c.code)),
+      ),
+      time: formatStamp(global.fetchedAt),
+    },
+    // 全球行情不支持展开，不进入可展开代码集合
+    codes: [],
+    fetchedAt: global.fetchedAt,
   };
 }
 
@@ -122,45 +169,44 @@ async function loadRank(dir: RankDir): Promise<ListPayload> {
 
 // 按列表取数：一次只取一个列表，各列表互不并发
 export async function loadList(key: FetchKey): Promise<ListPayload> {
-  if (key === "index") return loadIndex();
+  if (key === "market") return loadMarket();
+  if (key === "global") return loadGlobal();
   if (key === "sector") return loadSector();
   return loadRank(key);
 }
 
-// 昨额与同期额比：都以今日最后一个有效分钟为“此时”，避免集合竞价与早盘分钟数过少造成失真
-function sameTimeStats(days: MinuteDay[]): {
-  prevSameAmount: number | null;
-  sameAmountRatio: string;
-} {
-  const today = days[0];
-  // 盘前首行仍是上一交易日，此时没有“今日同时刻”可比
-  if (!today || today.date !== formatDateKey(new Date())) {
-    return { prevSameAmount: null, sameAmountRatio: "-" };
-  }
-  const last = [...today.points]
-    .reverse()
-    .find((p) => (p.amount ?? 0) > 0);
-  const todayAmount = last?.amount;
-  if (!last || todayAmount == null) {
-    return { prevSameAmount: null, sameAmountRatio: "-" };
+// 用窗口末与窗口开始前的累计额之差计算区间成交额。
+function windowAmount(day: MinuteDay, start: number, end: number): number | null {
+  const before = start === 0 ? 0 : day.points[start - 1]?.amount;
+  const last = day.points[end]?.amount;
+  if (before == null || last == null || before < 0 || last < before) return null;
+  return last - before;
+}
+
+function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
+  const minute = day?.points ?? [];
+  let prevSameAmount: number | null = null;
+  if (!day || day !== days[0] || day.date !== cnDateKey(new Date())) {
+    return { minute, prevSameAmount };
   }
 
-  const clock = last.time.slice(11);
-  const amountAt = (day: MinuteDay): number | null =>
-    day.points.find((p) => p.time.slice(11) === clock)?.amount ?? null;
-
-  const prevSameAmount = days[1] ? amountAt(days[1]) : null;
-  const samples = days
-    .slice(1)
-    .map(amountAt)
-    .filter((v): v is number => v != null && v > 0);
-  const avg = samples.length
-    ? samples.reduce((sum, v) => sum + v, 0) / samples.length
-    : 0;
-  return {
-    prevSameAmount,
-    sameAmountRatio: avg > 0 ? (todayAmount / avg).toFixed(2) : "-",
-  };
+  const history = days.slice(1);
+  const points = minute.map((point, i) => {
+    if (point.amount == null) return point;
+    if (point.amount > 0) prevSameAmount = history[0]?.points[i]?.amount ?? null;
+    // 用相邻交易分钟组成居中窗口，下一分钟尚未到达时保留空点。
+    const start = Math.max(0, i - 1);
+    const end = i + 1;
+    const amount = windowAmount(day, start, end);
+    if (amount == null) return point;
+    const samples = history
+      .map((d) => windowAmount(d, start, end))
+      .filter((v): v is number => v != null);
+    if (samples.length === 0) return point;
+    const mean = samples.reduce((sum, v) => sum + v, 0) / samples.length;
+    return mean > 0 ? { ...point, realtimeAmountRatio: amount / mean } : point;
+  });
+  return { minute: points, prevSameAmount };
 }
 
 // 展开行详情：完整行情与分时各自走接口缓存
@@ -174,10 +220,11 @@ export async function loadDetail(code: string): Promise<ToView> {
   const chartDay =
     minute.data.find((d) => d.points.some((p) => p.price != null)) ??
     minute.data[0];
+  const detail = detailMinutes(chartDay, minute.data);
   return {
     type: "detail",
     code,
-    quote: quote ? { ...quote, ...sameTimeStats(minute.data) } : null,
-    minute: chartDay?.points ?? [],
+    quote: quote ? { ...quote, prevSameAmount: detail.prevSameAmount } : null,
+    minute: detail.minute,
   };
 }
