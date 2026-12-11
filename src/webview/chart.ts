@@ -1,11 +1,10 @@
-// 左侧分时，右侧成交量与实时额比；各图共用交易分钟槽位。
+// 上图展示分时价格，下图叠加成交量与实时额比，共用交易分钟槽位。
 import type { MinutePoint } from "../shared/protocol";
 import { formatMoney, formatVolume, signed } from "../shared/format";
 
 const PRICE_H = 100;
 const WIDTH = 300;
-const VOL_H = 42;
-const RATIO_H = 42;
+const LOWER_H = 50;
 
 // 各图表容器当前的鼠标横坐标（未悬停为 undefined），用于重画后恢复游标与读数
 const hoverX = new WeakMap<HTMLElement, number>();
@@ -94,8 +93,8 @@ function volumeBars(ctx: ChartCtx, vols: number[]): string {
       if (!vols[i]) return "";
       const prev = ctx.data[i - 1]?.price ?? d.price ?? 0;
       const up = (d.price ?? 0) >= prev;
-      const h = Math.max(1, (vols[i] / max) * VOL_H);
-      const y = VOL_H - h;
+      const h = Math.max(1, (vols[i] / max) * LOWER_H);
+      const y = LOWER_H - h;
       return `<rect class="${up ? "vol-up" : "vol-dn"}" x="${(xOf(ctx, i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}"/>`;
     })
     .join("");
@@ -139,22 +138,18 @@ function priceChart(
     <circle class="minute-dot" r="2" visibility="hidden"/>`);
 }
 
-function ratioChart(ctx: ChartCtx) {
+function ratioOverlay(ctx: ChartCtx) {
   const values = ctx.data.map((p) => p.realtimeAmountRatio ?? null);
   const valid = values.filter((v): v is number => v != null);
   if (!valid.length) return { body: "", y: () => 0 };
   const low = Math.min(0.95, ...valid);
   const high = Math.max(1.05, ...valid);
-  const y = (v: number) => 4 + ((high - v) / (high - low)) * (RATIO_H - 8);
-  const body = svg("实时额比", RATIO_H, `
+  const y = (v: number) => 4 + ((high - v) / (high - low)) * (LOWER_H - 8);
+  const body = `
     <line class="pre-close" x2="${WIDTH}" y1="${y(1)}" y2="${y(1)}"/>
     <path class="ratio-line" d="${linePath(ctx, values, y)}"/>
-    <circle class="minute-dot" r="2" visibility="hidden"/>`);
+    <circle class="minute-dot" r="2" visibility="hidden"/>`;
   return { body, y };
-}
-
-function column(body: string): string {
-  return `<div class="chart-column">${body}<div class="cursor"></div></div>`;
 }
 
 export function renderChart(
@@ -167,6 +162,7 @@ export function renderChart(
   const prices = data.flatMap((d) => (d.price == null ? [] : [d.price]));
   if (!prices.length || !preClose) {
     el.innerHTML = '<div class="dim">暂无分时</div>';
+    el.onmousemove = el.onmouseleave = null;
     hoverX.delete(el);
     onHover(null);
     return;
@@ -186,10 +182,10 @@ function drawCharts(
   const amounts = minuteDeltas(data, (d) => d.amount);
   const withAvg = avgComparable(data, prices);
   const priceY = makeYOf(preClose, prices);
-  const ratio = ratioChart(ctx);
-  const right = svg("分钟成交量", VOL_H, volumeBars(ctx, vols)) + ratio.body;
+  const ratio = ratioOverlay(ctx);
+  const lower = svg("分钟成交量与实时额比", LOWER_H, volumeBars(ctx, vols) + ratio.body);
   const price = priceChart(ctx, priceY, withAvg, prices[prices.length - 1] >= preClose);
-  el.innerHTML = column(price) + column(right);
+  el.innerHTML = `${price}${lower}<div class="cursor"></div>`;
   const [priceDot, ratioDot] = el.querySelectorAll<SVGCircleElement>(".minute-dot");
   bindHover(el, ctx, (i) => {
     const point = i == null ? undefined : data[i];
@@ -214,28 +210,24 @@ function moveDot(
 }
 
 function bindHover(el: HTMLElement, ctx: ChartCtx, read: (i: number | null) => void): void {
-  const cursors = el.querySelectorAll<HTMLElement>(".cursor");
+  const cursor = el.querySelector<HTMLElement>(".cursor")!;
   const show = (x: number) => {
     const last = ctx.data.length - 1;
     const i = Math.max(0, Math.min(last, Math.round(x / ctx.width * last)));
-    for (const cursor of cursors) {
-      cursor.style.left = `${xOf(ctx, i)}px`;
-      cursor.style.display = "block";
-    }
+    cursor.style.left = `${xOf(ctx, i)}px`;
+    cursor.style.display = "block";
     read(i);
   };
-  for (const col of el.querySelectorAll<HTMLElement>(".chart-column")) {
-    col.onmousemove = (e) => {
-      const x = e.clientX - col.getBoundingClientRect().left;
-      hoverX.set(el, x);
-      show(x);
-    };
-    col.onmouseleave = () => {
-      hoverX.delete(el);
-      for (const cursor of cursors) cursor.style.display = "none";
-      read(null);
-    };
-  }
+  el.onmousemove = (e) => {
+    const x = e.clientX - el.getBoundingClientRect().left;
+    hoverX.set(el, x);
+    show(x);
+  };
+  el.onmouseleave = () => {
+    hoverX.delete(el);
+    cursor.style.display = "none";
+    read(null);
+  };
   const x = hoverX.get(el);
   if (x !== undefined) show(x);
 }

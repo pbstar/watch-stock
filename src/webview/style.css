@@ -194,16 +194,9 @@ body.sector .sector-head {
 
 /* 分时图：位于详情区内 */
 .chart {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px 12px;
-  margin-top: 4px;
-}
-
-.chart-column {
   position: relative;
-  flex: none;
+  width: max-content;
+  margin-top: 4px;
   cursor: crosshair;
 }
 
@@ -211,8 +204,8 @@ body.sector .sector-head {
   display: block;
 }
 
-.chart-column > svg + svg {
-  margin-top: 16px;
+.chart > svg + svg {
+  margin-top: 4px;
 }
 
 .minute-dot {
@@ -223,6 +216,7 @@ body.sector .sector-head {
   fill: none;
   stroke: var(--dim);
   stroke-opacity: 0.5;
+  stroke-dasharray: 4 2;
 }
 
 .pre-close {

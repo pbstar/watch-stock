@@ -194,11 +194,13 @@ function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
   const points = minute.map((point, i) => {
     if (point.amount == null) return point;
     if (point.amount > 0) prevSameAmount = history[0]?.points[i]?.amount ?? null;
-    const start = Math.max(0, i - 2);
-    const amount = windowAmount(day, start, i);
+    // 用相邻交易分钟组成居中窗口，下一分钟尚未到达时保留空点。
+    const start = Math.max(0, i - 1);
+    const end = i + 1;
+    const amount = windowAmount(day, start, end);
     if (amount == null) return point;
     const samples = history
-      .map((d) => windowAmount(d, start, i))
+      .map((d) => windowAmount(d, start, end))
       .filter((v): v is number => v != null);
     if (samples.length === 0) return point;
     const mean = samples.reduce((sum, v) => sum + v, 0) / samples.length;
