@@ -61,14 +61,17 @@ function parseUsQuote(code: string, data: string): Stock | null {
   // 扩展价缺失（该标的未参与此时段）时退回最近常规收盘，避免个别标的空行
   const useExtended = inExtendedSession && safeNumber(parts[21]) > 0;
   const current = safeNumber(useExtended ? parts[21] : parts[1]);
-  if (!name || current <= 0) return null;
+  const percent = parts[useExtended ? 22 : 2]?.trim();
+  if (!name || current <= 0 || !percent || !Number.isFinite(Number(percent))) {
+    return null;
+  }
 
   return {
     name,
     code,
     current: current.toFixed(2),
     changeValue: safeNumber(useExtended ? parts[23] : parts[4]).toFixed(2),
-    changePercent: safeNumber(useExtended ? parts[22] : parts[2]).toFixed(2),
+    changePercent: Number(percent).toFixed(2),
     amount: 0,
     isETF: true,
     dateTime: useExtended ? (parts[24] ?? "") : (parts[25] ?? ""),

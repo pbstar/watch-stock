@@ -10,7 +10,7 @@ export const MARKET_INDICES: CodeNameConfig[] = [
   { code: "bj899050", name: "北证" },
 ];
 
-// 板块对照：A 股用行业 ETF 代理，美股取 4~6 只代表公司按市值加权，按 A 股涨跌幅降序展示
+// 板块对照：A 股用行业 ETF 代理，美股取 4~6 只代表公司按市值平方根加权，按 A 股涨跌幅降序展示
 export interface SectorPairConfig {
   name: string;
   cn: string;

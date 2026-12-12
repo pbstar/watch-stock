@@ -168,7 +168,7 @@ export async function getMoneyFlowList(
   });
 }
 
-// 分时数据：今日 + 前 4 个交易日，供图表与实时额比共用
+// 分时数据：图表与实时额比共用多日分时
 export async function getStockMinute(
   code: string,
 ): Promise<CacheResult<MinuteDay>> {
