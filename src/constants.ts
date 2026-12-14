@@ -132,13 +132,13 @@ export const SECTOR_PAIRS: SectorPairConfig[] = [
 
 // 全球行情：股指与商品各占一列，顺序即面板展示顺序
 export const GLOBAL_INDICES: CodeNameConfig[] = [
-  { code: "int_dji", name: "道琼斯" },
-  { code: "int_nasdaq", name: "纳斯达克" },
+  { code: "znb_INDU", name: "道琼斯" },
+  { code: "znb_CCMP", name: "纳斯达克" },
   { code: "int_hangseng", name: "恒生指数" },
-  { code: "int_nikkei", name: "日经" },
+  { code: "znb_NKY", name: "日经" },
   { code: "znb_KOSPI", name: "首尔综合" },
   { code: "znb_TWJQ", name: "台湾加权" },
-  { code: "int_ftse", name: "伦敦富时" },
+  { code: "znb_FTSE", name: "伦敦富时" },
 ];
 
 export const GLOBAL_COMMODITIES: CodeNameConfig[] = [
