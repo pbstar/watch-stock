@@ -1,4 +1,5 @@
 // 行情数据刷新与定时器调度
+import type { Memento } from "vscode";
 import { config } from "./config";
 import { getStockList, clearMarketCache } from "./services/marketApi";
 import {
@@ -10,12 +11,12 @@ import { checkLargeTip, clearLargeTipCache } from "./managers/largeManager";
 import { checkAlarms } from "./managers/alarmManager";
 import {
   cnDateKey,
-  getUsSession,
   isTradingTime,
   isMorningAuctionTime,
   isAfternoonAuctionTime,
   isStableTradeTime,
 } from "./utils/time";
+import { refreshTradingCalendar } from "./utils/tradingCalendar";
 import { sortStockInfos } from "./utils/stock";
 import type { AppState, Stock } from "./types";
 
@@ -52,11 +53,15 @@ function clearDailyCaches(now: Date): void {
   clearLargeTipCache();
 }
 
-// 异动监控：封单任何时候都判，大单只在稳定交易时段判（集合竞价的价格跳动没有买卖含义）
-function checkAbnormalTips(stockInfos: Stock[], now: Date): void {
-  if (config.getEnableLockTip()) checkLockTip(stockInfos);
+// 休市时仍可手动查看行情，避免用收盘价触发提醒。
+async function checkAlerts(stocks: Stock[], isAuto?: boolean): Promise<void> {
+  const now = new Date();
+  if (!stocks.length || !isTradingTime(now)) return;
+  await checkAlarms(stocks);
+  if (!isAuto || isMorningAuctionTime(now) || isAfternoonAuctionTime(now)) return;
+  if (config.getEnableLockTip()) checkLockTip(stocks);
   if (config.getEnableLargeTip() && isStableTradeTime(now)) {
-    checkLargeTip(stockInfos);
+    checkLargeTip(stocks);
   }
 }
 
@@ -78,12 +83,7 @@ async function doRefreshData(
   }
   sortStockInfos(stockInfos, config.getStockSortType());
 
-  if (stockInfos.length > 0) {
-    await checkAlarms(stockInfos);
-  }
-  if (isAuto && !isMorningAuctionTime(now) && !isAfternoonAuctionTime(now)) {
-    checkAbnormalTips(stockInfos, now);
-  }
+  await checkAlerts(stockInfos, isAuto);
 
   state.stockView.onMainTick(stockInfos, now, result.fetchedAt);
   if (state.statusBar.visible) {
@@ -112,13 +112,14 @@ export function scheduleRefresh(state: AppState): void {
 }
 
 // 立即刷新一次并启动定时器
-export function startRefreshTimer(state: AppState): void {
+export function startRefreshTimer(state: AppState, storage: Memento): void {
+  void refreshTradingCalendar(storage, cnDateKey(new Date()));
   void refreshData(state);
   state.refreshTimer = setInterval(() => {
     const now = new Date();
+    void refreshTradingCalendar(storage, cnDateKey(now));
     if (!isTradingTime(now)) {
-      // 美股盘前 / 盘中 / 盘后 / 夜盘仍在交易，可见的板块页跟随刷新
-      if (getUsSession(now) !== "closed") state.stockView.onOffHoursTick(now);
+      state.stockView.onOffHoursTick(now);
       return;
     }
     // 状态栏隐藏、股票面板不可见且无监控需求时，跳过本次数据拉取

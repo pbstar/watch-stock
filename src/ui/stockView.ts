@@ -3,7 +3,7 @@ import * as vscode from "vscode";
 import { config } from "../config";
 import { FLOW_CACHE_TTL, RANK_CACHE_TTL } from "../constants";
 import { clearMarketCache } from "../services/marketApi";
-import { formatStamp } from "../utils/time";
+import { formatStamp, getUsSession, isGlobalRefreshTime } from "../utils/time";
 import { loadDetail, loadList } from "./panelData";
 import { buildPanelHtml } from "./viewHtml";
 import { toRow } from "./viewRows";
@@ -91,10 +91,16 @@ export class StockViewProvider
     if (this.isDue(this.activeKey, now)) void this.refreshActive();
   }
 
-  // A 股休市时美股仍有盘前 / 盘中 / 盘后 / 夜盘行情，只为可见的板块页继续刷新
+  // A 股休市时，板块页的美股和全球行情仍按各自的时段刷新。
   onOffHoursTick(now: Date): void {
-    if (!this.view?.visible || this.activeKey !== "sector") return;
-    if (this.isDue("sector", now)) void this.refreshActive();
+    const key = this.activeKey;
+    if (!this.view?.visible || !this.isDue(key, now)) return;
+    if (
+      (key === "sector" && getUsSession(now) !== "closed") ||
+      (key === "global" && isGlobalRefreshTime(now))
+    ) {
+      void this.refreshActive();
+    }
   }
 
   private isDue(key: ListKey, now: Date): boolean {
