@@ -116,13 +116,12 @@ function parseMinuteRow(date: string, itemStr: string): MinutePoint | null {
   };
 }
 
-// 分时数据：一次返回今日与前 4 个交易日，每日都按完整交易时间槽填充（今日盘前为空时仍可展示上一交易日）
+// 分时数据：按完整交易时间槽填充，选取对比日期前保留接口返回的所有交易日
 export async function fetchMinute(code: string): Promise<MinuteDay[]> {
   const url = `https://web.ifzq.gtimg.cn/appstock/app/day/query?code=${code}`;
   const res = JSON.parse(await get(url));
   const rows: Array<{ date?: string; data?: string[] }> =
-    // 今日 + 前 4 个交易日，足够图表与实时额比使用
-    (res?.data?.[code]?.data ?? []).slice(0, 5);
+    res?.data?.[code]?.data ?? [];
 
   return rows.flatMap((row) => {
     const rawDate = row.date ?? "";

@@ -34,7 +34,7 @@ export function activate(context: vscode.ExtensionContext): void {
   registerCommands(context, state);
   // 手写配置里的非法或大写代码在此规范化一次，之后的增量变更由配置监听处理
   void config.normalizeStocks();
-  startRefreshTimer(state);
+  startRefreshTimer(state, context.globalState);
 }
 
 export function deactivate(): void {

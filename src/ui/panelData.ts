@@ -18,12 +18,7 @@ import {
   getStockQuoteList,
   getUsStockList,
 } from "../services/marketApi";
-import {
-  cnDateKey,
-  formatStamp,
-  getUsSession,
-  isTradingTime,
-} from "../utils/time";
+import { formatStamp, getUsSession, isTradingTime } from "../utils/time";
 import { quoteRow, toFlowRow, toGlobalRow, toRow } from "./viewRows";
 import type {
   ListKey,
@@ -103,21 +98,22 @@ async function loadGlobal(): Promise<ListPayload> {
   };
 }
 
-// 美股主题涨跌幅：成分股按总市值加权，缺市值或行情的成分跳过
+// 美股主题涨跌幅：成分股按总市值的平方根加权，缺市值或行情的成分跳过
 function weightedChange(codes: string[], quotes: Map<string, Stock>): string {
   let total = 0;
-  let weight = 0;
+  let totalWeight = 0;
   for (const code of codes) {
     const quote = quotes.get(code);
     const marketCap = quote?.marketCap ?? 0;
-    if (!quote || marketCap <= 0) continue;
-    total += Number(quote.changePercent) * marketCap;
-    weight += marketCap;
+    if (!quote || !Number.isFinite(marketCap) || marketCap <= 0) continue;
+    const weight = Math.sqrt(marketCap);
+    total += Number(quote.changePercent) * weight;
+    totalWeight += weight;
   }
-  return weight > 0 ? (total / weight).toFixed(2) : "";
+  return totalWeight > 0 ? (total / totalWeight).toFixed(2) : "";
 }
 
-// 板块对照：A 股取 ETF 行情，美股取成分股（数量不等）市值加权的涨跌幅，缺一侧仍保留主题
+// 板块对照：A 股取 ETF 行情，美股取成分股加权涨跌幅，缺一侧仍保留主题
 async function loadSector(): Promise<ListPayload> {
   const usCodes = [...new Set(SECTOR_PAIRS.flatMap((p) => p.us))];
   const [cn, us] = await Promise.all([
@@ -183,20 +179,19 @@ function windowAmount(day: MinuteDay, start: number, end: number): number | null
   return last - before;
 }
 
-function detailMinutes(day: MinuteDay | undefined, days: MinuteDay[]) {
+function detailMinutes(days: MinuteDay[]) {
+  // 盘前可能有空白日期，按图上实际展示的交易日向前取样。
+  const [day, ...history] = days
+    .filter((d) => d.points.some((p) => (p.price ?? 0) > 0))
+    .slice(0, 5);
   const minute = day?.points ?? [];
   let prevSameAmount: number | null = null;
-  if (!day || day !== days[0] || day.date !== cnDateKey(new Date())) {
-    return { minute, prevSameAmount };
-  }
-
-  const history = days.slice(1);
   const points = minute.map((point, i) => {
     if (point.amount == null) return point;
     if (point.amount > 0) prevSameAmount = history[0]?.points[i]?.amount ?? null;
-    // 用相邻交易分钟组成居中窗口，下一分钟尚未到达时保留空点。
+    // 仅在固定收盘槽截短窗口，盘中仍等待下一分钟。
     const start = Math.max(0, i - 1);
-    const end = i + 1;
+    const end = Math.min(i + 1, minute.length - 1);
     const amount = windowAmount(day, start, end);
     if (amount == null) return point;
     const samples = history
@@ -216,11 +211,7 @@ export async function loadDetail(code: string): Promise<ToView> {
     getStockMinute(code),
   ]);
   const quote = quotes.data[0] ?? null;
-  // 盘前今日尚无数据时，图表回退展示上一交易日
-  const chartDay =
-    minute.data.find((d) => d.points.some((p) => p.price != null)) ??
-    minute.data[0];
-  const detail = detailMinutes(chartDay, minute.data);
+  const detail = detailMinutes(minute.data);
   return {
     type: "detail",
     code,

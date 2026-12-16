@@ -1,5 +1,6 @@
 // 交易时间工具
 import type { UsSession } from "../shared/protocol";
+import { isTradingDay } from "./tradingCalendar";
 
 // 一天中各关键时间点（距午夜分钟数）
 const TIME_MORNING_AUCTION_START = 555; // 9:15  早盘集合竞价开始
@@ -52,10 +53,9 @@ function marketClock(now: Date, formatter: Intl.DateTimeFormat) {
   };
 }
 
-// 周末返回 -1，避免手动刷新在休市时误选集合竞价行情源。
+// 休市日返回 -1，避免手动刷新时误选集合竞价行情源。
 function cnTradingMinute(now: Date): number {
-  const { weekday, minutes } = marketClock(now, CN_TIME);
-  return weekday === "Sat" || weekday === "Sun" ? -1 : minutes;
+  return isTradingDay(cnDateKey(now)) ? marketClock(now, CN_TIME).minutes : -1;
 }
 
 export function cnDateKey(now: Date): string {
@@ -66,13 +66,22 @@ function inRange(minutes: number, start: number, end: number): boolean {
   return minutes >= start && minutes <= end;
 }
 
-// 是否为A股交易时间（工作日 9:15-11:30 和 13:00-15:00）
-export function isTradingTime(now: Date): boolean {
-  const minutes = cnTradingMinute(now);
+// 北京时间 9:15-11:30 和 13:00-15:00
+function inTradingHours(minutes: number): boolean {
   return (
     inRange(minutes, TIME_MORNING_AUCTION_START, TIME_MORNING_END) ||
     inRange(minutes, TIME_AFTERNOON_START, TIME_AFTERNOON_END)
   );
+}
+
+export function isTradingTime(now: Date): boolean {
+  return inTradingHours(cnTradingMinute(now));
+}
+
+// 全球股指和商品保持原来的周一至周五刷新时段，不受 A 股节假日影响。
+export function isGlobalRefreshTime(now: Date): boolean {
+  const { weekday, minutes } = marketClock(now, CN_TIME);
+  return weekday !== "Sat" && weekday !== "Sun" && inTradingHours(minutes);
 }
 
 // 稳定交易时间 9:32-11:29 13:01-14:55
