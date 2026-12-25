@@ -51,21 +51,32 @@ export function parseSinaLines(text: string): Map<string, string> {
   return map;
 }
 
-// gb_ 行字段：0 名称、1 常规价、2/4 涨跌%与涨跌额、12 市值、21-23 扩展时段（盘前/盘后/夜盘）价与涨跌、24 扩展时段时间、25 常规收盘时间、26 昨收
-function parseUsQuote(code: string, data: string): Stock | null {
-  const parts = data.split(",");
-  const name = parts[0]?.trim() || "";
-  const session = getUsSession();
-  const inExtendedSession =
-    session === "pre" || session === "post" || session === "overnight";
-  // 扩展价缺失（该标的未参与此时段）时退回最近常规收盘，避免个别标的空行
-  const useExtended = inExtendedSession && safeNumber(parts[21]) > 0;
-  const current = safeNumber(useExtended ? parts[21] : parts[1]);
-  const percent = parts[useExtended ? 22 : 2]?.trim();
-  if (!name || current <= 0 || !percent || !Number.isFinite(Number(percent))) {
-    return null;
-  }
+// 第 4 列为带年份的北京时间。保留连休前的收盘价，排除长期停更的历史报价。
+function recentUsQuote(timestamp: string, now: number): boolean {
+  const quoted = Date.parse(timestamp.replace(" ", "T") + "+08:00");
+  const age = now - quoted;
+  return age >= -5 * 60_000 && age <= 7 * 86_400_000;
+}
 
+// gb_ 行字段：0 名称、1 常规价、2/4 涨跌%与涨跌额、12 市值、21-23 扩展时段（盘前/盘后/夜盘）价与涨跌、24 扩展时段时间、25 常规收盘时间、26 昨收
+function parseUsQuote(
+  code: string,
+  data: string,
+  now: number,
+  extendedSession: boolean,
+): Stock | null {
+  const parts = data.split(",");
+  if (parts.length < 23 || !recentUsQuote(parts[3], now)) return null;
+  const name = parts[0].trim();
+  const marketCap = Number(parts[12]);
+  if (!name || !Number.isFinite(marketCap) || marketCap <= 0) return null;
+  // 扩展价缺失时退回最近常规收盘。
+  const extended = Number(parts[21]);
+  const useExtended = extendedSession && Number.isFinite(extended) && extended > 0;
+  const current = useExtended ? extended : Number(parts[1]);
+  if (!Number.isFinite(current) || current <= 0) return null;
+  const percent = parts[useExtended ? 22 : 2].trim();
+  if (!percent || !Number.isFinite(Number(percent))) return null;
   return {
     name,
     code,
@@ -75,7 +86,7 @@ function parseUsQuote(code: string, data: string): Stock | null {
     amount: 0,
     isETF: true,
     dateTime: useExtended ? (parts[24] ?? "") : (parts[25] ?? ""),
-    marketCap: safeNumber(parts[12]),
+    marketCap,
   };
 }
 
@@ -83,12 +94,16 @@ function parseUsQuote(code: string, data: string): Stock | null {
 export async function fetchQuote(codes: string[]): Promise<Stock[]> {
   const url = `https://hq.sinajs.cn/list=${codes.join(",")}`;
   const rawMap = parseSinaLines(await getGbk(url));
+  // 同一批成分股共用时点，避免跨交易时段时混用两种价格。
+  const now = new Date();
+  const session = codes.some((code) => code.startsWith("gb_")) ? getUsSession(now) : "closed";
+  const extended = session === "pre" || session === "post" || session === "overnight";
   return codes
     .map((code) => {
       const data = rawMap.get(code);
       if (!data) return null;
       return code.startsWith("gb_")
-        ? parseUsQuote(code, data)
+        ? parseUsQuote(code, data, now.getTime(), extended)
         : parseQuote(code, data);
     })
     .filter((v): v is Stock => v !== null);
